@@ -22,6 +22,11 @@
  *   (f) the release publishes by trusted publishing: release.yml asks for an
  *       OIDC token, updates npm to 11.5.1 or later and publishes with
  *       provenance.
+ *   (g) the MCP registry entry: server.json is named by package.json's mcpName
+ *       (the registry refuses an npm version without it), in the registry's
+ *       namespace/name form, with at most 100 characters of description, naming
+ *       this package at this version; and registry.yml publishes it only by hand,
+ *       by GitHub's OIDC, with a pinned and verified mcp-publisher and no token.
  */
 import { spawnSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -121,6 +126,19 @@ if (process.platform !== 'win32') {
 const release = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
 check(/id-token:\s*write/.test(release) && /npm install -g npm@\^11\.5\.1/.test(release) && /npm publish --provenance --access public/.test(release) && !/NPM_TOKEN|NODE_AUTH_TOKEN/.test(release),
   '(f) the release publishes by trusted publishing (OIDC, npm 11.5.1+, provenance) and names no npm token');
+
+// (g) the MCP registry entry.
+const entry = JSON.parse(fs.readFileSync(path.join(ROOT, 'server.json'), 'utf8'));
+const npmPkg = entry.packages?.find((p) => p.registryType === 'npm');
+check(entry.name === pkg.mcpName && /^io\.github\.jstevoh\/[a-zA-Z0-9._-]+$/.test(entry.name ?? '') && entry.description?.length <= 100
+  && npmPkg?.identifier === pkg.name && npmPkg?.version === pkg.version && entry.version === pkg.version && npmPkg?.transport?.type === 'stdio',
+  `(g) server.json is ${pkg.mcpName} ${pkg.version} on npm, with ${entry.description?.length} of 100 description characters`, JSON.stringify({ name: entry.name, mcpName: pkg.mcpName, npm: npmPkg }));
+const registry = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'registry.yml'), 'utf8');
+const triggers = registry.slice(registry.indexOf('\non:'), registry.indexOf('\npermissions:'));
+check(/^\s*workflow_dispatch:\s*$/m.test(triggers) && !/push:|tags:|schedule:|workflow_run:/.test(triggers) && /id-token:\s*write/.test(registry)
+  && /mcp-publisher login github-oidc/.test(registry) && /MCP_PUBLISHER_VERSION: v\d+\.\d+\.\d+/.test(registry) && /cosign verify-blob/.test(registry)
+  && /npm view "sendreel@\$V" mcpName/.test(registry) && !/TOKEN|secrets\./.test(registry.replace(/token\.actions\.githubusercontent\.com/g, '')),
+  '(g) registry.yml publishes only by hand, by GitHub OIDC, with a pinned and verified mcp-publisher, after npm shows the mcpName, and names no token');
 
 console.log(failures.length ? `\n${failures.length} FAILED.` : '\nAll repository checks pass.');
 process.exit(failures.length ? 1 : 0);

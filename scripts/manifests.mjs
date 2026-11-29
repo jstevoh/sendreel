@@ -2,13 +2,13 @@
 /**
  * `node scripts/manifests.mjs`: write every channel's file from package.json.
  *
- * sendreel reaches people six ways from this one repository: npm, a Claude Code
+ * sendreel reaches people seven ways from this one repository: npm, a Claude Code
  * plugin that is its own marketplace, a Codex plugin and marketplace, an
  * Antigravity plugin, a Claude Desktop extension (.mcpb, built at release), and
- * by hand in any other MCP client. Each wants the same name, version and
+ * by hand in any other MCP client, which may find it in the MCP registry. Each wants the same name, version and
  * description in its own file, and the plugin files each start the server with
  * `npx -y sendreel@<version>`, so a plugin installed from a release runs that
- * release's code and not whatever npx last cached. Written by hand, the six
+ * release's code and not whatever npx last cached. Written by hand, the seven
  * drift at the first version bump; so they are made here, never edited, and
  * `--check` (run by test/repotest.mjs and by the release) exits 1 while what is
  * on disk differs from what this would write, naming each file.
@@ -22,6 +22,9 @@ const REPO = 'https://github.com/jstevoh/sendreel';
 const AUTHOR = { name: 'OmniBrains', url: 'https://omnibrains.org' };
 const SHORT = 'Upload and manage your YouTube videos from your assistant: private-first resumable uploads, captions, chapters, credits, Shorts, folders, analytics and comments.';
 const KEYWORDS = ['youtube', 'video-upload', 'captions', 'chapters', 'shorts', 'analytics', 'creator-tools', 'mcp'];
+// The MCP registry (registry.modelcontextprotocol.io) holds at most 100 characters of
+// description, and refuses a longer one at publish; test/repotest.mjs (g) holds it here.
+export const REGISTRY_DESCRIPTION = 'Your YouTube channel from your assistant: private-first uploads, captions, Shorts, analytics.';
 const PROMPTS = ['Upload ~/Movies/film.mp4 to my channel as a private video', 'Which of my videos were watched longest this month?', 'Show me the comments nobody has answered yet'];
 
 export const json = (o) => `${JSON.stringify(o, null, 2)}\n`;
@@ -62,6 +65,17 @@ export function manifests(pkg) {
     '.agents/plugins/marketplace.json': {
       name: 'sendreel', interface: { displayName: 'sendreel' },
       plugins: [{ name: 'sendreel', source: { source: 'local', path: './' }, policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' }, category: 'Productivity' }],
+    },
+    // The MCP registry's entry. It names the npm package at this version; the registry
+    // takes it only if that version's package.json carries the same `mcpName`, which is
+    // how it knows the package and the name belong to one publisher. Its name is under
+    // io.github.jstevoh because the registry proves that namespace by GitHub's OIDC from
+    // this repository's own workflow (registry.yml), so no registry token exists.
+    'server.json': {
+      $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
+      name: pkg.mcpName, title: 'sendreel', description: REGISTRY_DESCRIPTION,
+      repository: { url: REPO, source: 'github' }, websiteUrl: `${REPO}#readme`, version: v,
+      packages: [{ registryType: 'npm', registryBaseUrl: 'https://registry.npmjs.org', identifier: pkg.name, version: v, transport: { type: 'stdio' } }],
     },
     // The Claude Desktop extension carries the code itself (scripts/mcpb.mjs copies src/ beside
     // this), so it runs offline and needs no npx: Claude Desktop brings its own Node.
