@@ -27,8 +27,8 @@ jobs:
     env:
       MCP_PUBLISHER_VERSION: v1.8.1
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - name: server.json is current, and its npm version carries its name
@@ -42,7 +42,7 @@ jobs:
             if [ "$i" != 10 ]; then echo "npm shows mcpName '$HAS' for sendreel@$V; asking again in 15 seconds"; sleep 15; fi
           done
           if [ "$HAS" != "$NAME" ]; then echo "::error::sendreel@$V on npm carries mcpName '$HAS', not '$NAME': release a version with it first"; exit 1; fi
-      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: mcp-publisher, verified
         run: |
           set -euo pipefail
