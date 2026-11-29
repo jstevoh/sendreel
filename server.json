@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jstevoh/sendreel",
+  "title": "sendreel",
+  "description": "Your YouTube channel from your assistant: private-first uploads, captions, Shorts, analytics.",
+  "repository": {
+    "url": "https://github.com/jstevoh/sendreel",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/jstevoh/sendreel#readme",
+  "version": "0.1.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "sendreel",
+      "version": "0.1.2",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

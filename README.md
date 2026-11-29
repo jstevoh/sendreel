@@ -1,5 +1,7 @@
 # sendreel
 
+[![sendreel MCP server](https://glama.ai/mcp/servers/jstevoh/sendreel/badges/score.svg)](https://glama.ai/mcp/servers/jstevoh/sendreel)
+
 **Your YouTube channel, from your assistant.** sendreel is a small MCP server that
 lets Claude, Codex, Antigravity or any MCP client upload and look after videos on
 your own channel: resumable uploads that go up private, a queue that carries on past

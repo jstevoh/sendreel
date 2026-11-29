@@ -10,6 +10,15 @@
   a TikTok developer app of their own (its sandbox is enough). Built and tested
   against a stand-in of TikTok's API, not yet run against a live account.
 
+## 0.1.2 (2026-11-29)
+
+Findable in the MCP registry. The server is the same as 0.1.1.
+
+- package.json carries `mcpName` `io.github.jstevoh/sendreel`, which the registry
+  requires of an npm version before it lists it; `server.json` (made with the other
+  channel files) is the entry, and the hand-run `registry` workflow publishes it by
+  GitHub OIDC once npm shows this version.
+
 ## 0.1.1 (2026-11-29)
 
 The first release made by this repository's release workflow: published to npm by
