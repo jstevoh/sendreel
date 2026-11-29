@@ -27,13 +27,20 @@
  *       namespace/name form, with at most 100 characters of description, naming
  *       this package at this version; and registry.yml publishes it only by hand,
  *       by GitHub's OIDC, with a pinned and verified mcp-publisher and no token.
+ *   (h) the icon: assets/icon.png is a 512-pixel square PNG with its drawing
+ *       (icon.svg) beside it, both tracked by git (the registry's address is
+ *       GitHub's raw copy at the release's tag); the Desktop extension's manifest
+ *       names the file scripts/mcpb.mjs copies into the bundle, Codex's paths are
+ *       files that exist, and server.json's address is that tag's copy. Shown to
+ *       catch a smaller PNG, a missing drawing, a packer that no longer copies
+ *       the icon and a Codex path to nothing, each in a copy.
  */
 import { spawnSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { madeFiles } from '../scripts/manifests.mjs';
+import { madeFiles, manifests, ICON, BUNDLE_ICON, iconUrl } from '../scripts/manifests.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -139,6 +146,47 @@ check(/^\s*workflow_dispatch:\s*$/m.test(triggers) && !/push:|tags:|schedule:|wo
   && /mcp-publisher login github-oidc/.test(registry) && /MCP_PUBLISHER_VERSION: v\d+\.\d+\.\d+/.test(registry) && /cosign verify-blob/.test(registry)
   && /npm view "sendreel@\$V" mcpName/.test(registry) && !/TOKEN|secrets\./.test(registry.replace(/token\.actions\.githubusercontent\.com/g, '')),
   '(g) registry.yml publishes only by hand, by GitHub OIDC, with a pinned and verified mcp-publisher, after npm shows the mcpName, and names no token');
+
+// (h) the icon. What a channel shows is read from the files, so each rule is a problem
+// found under a root, and a copy with one rule broken must report that one.
+function iconProblems(root) {
+  const problems = [];
+  const read = (f) => (fs.existsSync(path.join(root, f)) ? fs.readFileSync(path.join(root, f)) : null);
+  const png = read(ICON);
+  // A PNG opens with its 8-byte signature and then the IHDR chunk, whose first two
+  // fields are the width and height as 32-bit big-endian numbers.
+  const isPng = png?.length > 24 && png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) && png.toString('latin1', 12, 16) === 'IHDR';
+  if (!isPng || png.readUInt32BE(16) !== 512 || png.readUInt32BE(20) !== 512) problems.push(`${ICON} is not a 512x512 PNG`);
+  if (!read(ICON.replace(/\.png$/, '.svg'))) problems.push(`${ICON.replace(/\.png$/, '.svg')}, the drawing, is missing`);
+  const made = manifests(JSON.parse(read('package.json')));
+  const mcpbManifest = JSON.parse(read(path.join('mcpb', 'manifest.json')) ?? '{}');
+  if (mcpbManifest.icon !== BUNDLE_ICON || made['mcpb/manifest.json'].icon !== BUNDLE_ICON) problems.push(`mcpb/manifest.json does not name ${BUNDLE_ICON}`);
+  const packer = String(read(path.join('scripts', 'mcpb.mjs')) ?? '');
+  if (!/fs\.copyFileSync\(path\.join\(ROOT, ICON\), path\.join\(stage, BUNDLE_ICON\)\)/.test(packer)) problems.push('scripts/mcpb.mjs does not copy the icon into the bundle');
+  const codex = JSON.parse(read(path.join('.codex-plugin', 'plugin.json')) ?? '{}').interface ?? {};
+  for (const k of ['composerIcon', 'logo']) if (!codex[k] || !read(codex[k])) problems.push(`.codex-plugin/plugin.json ${k} (${codex[k]}) is not a file`);
+  const listed = JSON.parse(read('server.json') ?? '{}').icons?.[0];
+  if (listed?.src !== iconUrl(pkg.version) || !listed.src.startsWith('https://') || listed.mimeType !== 'image/png') problems.push(`server.json's icon is not ${iconUrl(pkg.version)}`);
+  return problems;
+}
+const tracked = spawnSync('git', ['ls-files', '--error-unmatch', ICON, ICON.replace(/\.png$/, '.svg')], { cwd: ROOT, encoding: 'utf8' });
+const iconNow = iconProblems(ROOT);
+check(iconNow.length === 0 && tracked.status === 0, '(h) the icon is a tracked 512x512 PNG that the Desktop extension, Codex and the registry entry each name', [...iconNow, tracked.status === 0 ? '' : 'not tracked by git'].filter(Boolean).join('; '));
+const breaks = [
+  ['a smaller PNG', (c) => { const b = fs.readFileSync(path.join(c, ICON)); b.writeUInt32BE(256, 16); fs.writeFileSync(path.join(c, ICON), b); }, /not a 512x512 PNG/],
+  ['a missing drawing', (c) => fs.rmSync(path.join(c, ICON.replace(/\.png$/, '.svg'))), /the drawing, is missing/],
+  ['a packer that does not copy the icon', (c) => { const f = path.join(c, 'scripts', 'mcpb.mjs'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/^fs\.copyFileSync\(path\.join\(ROOT, ICON\).*$/m, '')); }, /does not copy the icon/],
+  ['a Codex path to nothing', (c) => fs.rmSync(path.join(c, ICON)), /composerIcon/],
+];
+const iconCaught = breaks.filter(([, brk, want]) => {
+  const c = fs.mkdtempSync(path.join(os.tmpdir(), 'sendreel-icon-'));
+  for (const f of ['package.json', 'server.json', 'assets', 'mcpb', 'scripts', '.codex-plugin']) fs.cpSync(path.join(ROOT, f), path.join(c, f), { recursive: true });
+  brk(c);
+  const found = iconProblems(c);
+  fs.rmSync(c, { recursive: true, force: true });
+  return found.some((p) => want.test(p));
+});
+check(iconCaught.length === breaks.length, '(h) a smaller PNG, a missing drawing, a packer that skips the icon and a Codex path to nothing are each caught', `${iconCaught.length}/${breaks.length}: ${breaks.filter((b) => !iconCaught.includes(b)).map(([w]) => w).join(', ')}`);
 
 console.log(failures.length ? `\n${failures.length} FAILED.` : '\nAll repository checks pass.');
 process.exit(failures.length ? 1 : 0);

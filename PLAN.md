@@ -23,6 +23,17 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   separate "disallow tokens" option, and says trusted publishers keep working under
   every choice). Check: `npm view sendreel@<version> _npmUser` names GitHub Actions.
 
+- **S-3 (2026-11-29): an icon.** `assets/icon.svg`, drawn for sendreel (a film reel
+  whose film runs out into an arrow; teal to blue with an amber arrow, no platform's
+  mark or red), and its 512-pixel PNG. scripts/manifests.mjs names it in the Desktop
+  extension (`icon.png` at the bundle's root, which scripts/mcpb.mjs copies; the packer
+  now reports it at the recommended 512x512 where it said nothing before), Codex
+  (`composerIcon`, `logo`, `brandColor`) and server.json (GitHub's raw copy at the
+  release's tag, so it resolves from the next release on). README shows it. Check:
+  repotest (h), with four broken copies each caught. The Claude Code plugin and
+  Antigravity manifests have no icon field; the server's own `serverInfo.icons` (MCP
+  2025-11-25) is not sent yet (S-8).
+
 ## Next, in order
 
 1. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload
@@ -47,8 +58,6 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
      server, files outside its allowed list (CLAUDE.md) and package.json fields such as
      mcpName from any organization that is not Verified. Listing there needs either a
      Verified organization or a plugin folder of its own with a remote server.
-4. **S-3. An icon** for the plugins and the Desktop extension (the validators warn
-   without one).
 
 ## Open
 
@@ -80,6 +89,11 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
 - **S-6. The old label on the owner's Mac.** A Mac that installed the drain from the
   ChromaGlass copy has `art.chromaglass.youtube-drain`; `uninstall-agent` from that copy,
   then `install-agent` from the package.
+
+- **S-8. The server's own icon.** MCP 2025-11-25 lets `initialize` answer with
+  `serverInfo.icons`; clients that show it would then show sendreel's icon in any
+  client, not only in the channels that carry a manifest. Needs an https address or a
+  data URI and a scenario line.
 
 ## Tried and failed
 
