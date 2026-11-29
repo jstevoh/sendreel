@@ -72,7 +72,7 @@ const uploadProps = {
   ...wordProps,
   captions: { type: 'array', description: 'Caption files to add once it is up (400 quota units each): a path, or { file, language, name, draft }. language defaults to the upload\'s.', items: { anyOf: [str, { type: 'object', required: ['file'], properties: { file: str, language: str, name: str, draft: { type: 'boolean' } } }] } },
 };
-export const TOOLS = [
+const LISTED = [
   ...COMMENT_TOOLS,
   ...VIMEO_TOOLS,
   {
@@ -182,3 +182,58 @@ export const TOOLS = [
     },
   },
 ];
+
+
+/* What each tool does to the world, as MCP's tool annotations say it (2025-03-26 and later):
+ * readOnlyHint (it changes nothing), destructiveHint (it can change or overwrite what is
+ * already there, not only add), idempotentHint (asking twice does no more than once) and
+ * openWorldHint (it reaches past this computer). A client reads them to ask the owner less:
+ * Claude and others let a read-only tool through without a prompt and ask before a
+ * destructive one, and Anthropic's directory expects every tool to carry them. They are
+ * hints, never the guard: the guards stay in the server, and a client that ignores these
+ * loses nothing that keeps the channel safe.
+ *
+ * "Destructive" here is wider than "deletes" (nothing here deletes): it is every tool that
+ * changes what the channel already shows the world, or puts words in public under the
+ * owner's name that cannot be taken back from here, because those are the calls an owner
+ * would want asked about. So update_video, release_plan (privacy and schedules of live
+ * videos), set_thumbnail, vimeo_update and reply_comment are destructive; an upload that
+ * goes up private, a caption, a playlist or a showcase only add, and are not. The
+ * scenario's `annotations` and `writeHints` lines hold this list; a tool added without an
+ * entry here fails `annotations` (its hints come out undefined). */
+const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+const LOCAL = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const ADD = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
+const RESUMES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }; // asked again, it carries on, never a second copy
+const CHANGE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true };
+const PUBLIC_WORDS = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true };
+const HINTS = {
+  analytics: ['Channel analytics', READ],
+  channel: ['Channel', READ],
+  list_videos: ['Latest videos', READ],
+  upload_video: ['Upload a video (private)', RESUMES],
+  queue_upload: ['Queue an upload', RESUMES],
+  queue_folder: ['Queue a folder of films', RESUMES],
+  replace_video: ['Queue a replacement', RESUMES],
+  upload_status: ['Upload status', { ...READ, openWorldHint: false }],
+  update_video: ["Change a video's details", CHANGE],
+  add_captions: ['Add captions', ADD],
+  list_captions: ['Caption tracks', READ],
+  release_plan: ['Plan releases', CHANGE],
+  set_thumbnail: ['Set a thumbnail', CHANGE],
+  list_playlists: ['Playlists', READ],
+  create_playlist: ['Make a playlist', ADD],
+  add_to_playlist: ['Add to a playlist', ADD],
+  manifest: ['Channel manifest', { ...LOCAL, openWorldHint: true }],
+  mark_video: ['Mark a video', LOCAL],
+  comments: ['Comments', READ],
+  reply_comment: ['Reply to a comment (public)', PUBLIC_WORDS],
+  vimeo_account: ['Vimeo account', READ],
+  vimeo_upload: ['Upload to Vimeo (only me)', RESUMES],
+  vimeo_status: ['Vimeo video status', READ],
+  vimeo_update: ['Change a Vimeo video', CHANGE],
+  vimeo_showcases: ['Vimeo showcases', READ],
+  vimeo_create_showcase: ['Make a Vimeo showcase', ADD],
+  vimeo_add_to_showcase: ['Add to a Vimeo showcase', RESUMES],
+};
+export const TOOLS = LISTED.map((t) => ({ ...t, annotations: { title: HINTS[t.name]?.[0], ...HINTS[t.name]?.[1] } }));

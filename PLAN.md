@@ -35,7 +35,15 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   release's tag, so it resolves from the next release on). README shows it. Check:
   repotest (h), with four broken copies each caught. The Claude Code plugin and
   Antigravity manifests have no icon field; the server's own `serverInfo.icons` (MCP
-  2025-11-25) is not sent yet (S-8).
+  2025-11-25) is not sent yet (S-10).
+
+- **S-8 (2026-11-29): tool annotations.** Every tool carries a title and MCP's four hints
+  (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), set in one table in
+  `src/youtube/tools.js`, so a client lets reads through without a prompt and asks before the
+  calls that change what the channel shows or post in public (update_video, release_plan,
+  set_thumbnail, vimeo_update, reply_comment). Anthropic's directory expects them. Checks:
+  the `annotations` and `writeHints` lines, five mutants. A new tool (TikTok's) needs a row in
+  that table and in those lines' lists.
 
 ## Next, in order
 
@@ -105,7 +113,7 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   ChromaGlass copy has `art.chromaglass.youtube-drain`; `uninstall-agent` from that copy,
   then `install-agent` from the package.
 
-- **S-8. The server's own icon.** MCP 2025-11-25 lets `initialize` answer with
+- **S-10. The server's own icon.** MCP 2025-11-25 lets `initialize` answer with
   `serverInfo.icons`; clients that show it would then show sendreel's icon in any
   client, not only in the channels that carry a manifest. Needs an https address or a
   data URI and a scenario line.
