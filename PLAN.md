@@ -30,6 +30,12 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
 4. **S-2. Listings.** The MCP registry (registry.modelcontextprotocol.io, `server.json`
    with the npm package), Anthropic's plugin directory, and community lists. Drafts
    first; posting needs the owner's OK.
+   - S-2a: `mcpName` `io.github.jstevoh/sendreel` in package.json, `server.json`
+     made by scripts/manifests.mjs, and `registry.yml`, run by hand, publishing by
+     GitHub OIDC (repotest (g)). The registry takes an npm version only if its
+     package.json carries the mcpName, so the first entry is the first release after
+     this (0.1.1 if it has not gone out yet). Then run `registry` after every release.
+   - S-2b: the community lists and Anthropic's directories, each by the owner's OK.
 5. **S-3. An icon** for the plugins and the Desktop extension (the validators warn
    without one).
 
