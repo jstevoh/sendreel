@@ -60,6 +60,11 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   (stdout, exit 0), and any other word exits 2 with the nearest command (two edits or
   fewer) and the list on stderr. Checks `cliTypo`, `cliHelp`, `cliVersion`, each with a
   mutant (and `cliTypoNear` for the suggestion).
+- **S-15 (2026-11-29): README help.** A short sample conversation (what it says before
+  a write, private first, public only when asked) and a troubleshooting section: the
+  7-day sign-out of a Testing app, Google's "unverified app" screen, and the quota and
+  upload limit (queued, not lost). repotest (k) holds each entry to the words the server
+  really prints, and fails on a copy whose sign-in message is reworded.
 
 ## Next, in order
 
