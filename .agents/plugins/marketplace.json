@@ -1,0 +1,20 @@
+{
+  "name": "sendreel",
+  "interface": {
+    "displayName": "sendreel"
+  },
+  "plugins": [
+    {
+      "name": "sendreel",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

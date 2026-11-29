@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "sendreel",
+  "displayName": "sendreel",
+  "version": "0.1.0",
+  "description": "Upload and manage your YouTube videos from your assistant: private-first resumable uploads, captions, chapters, credits, Shorts, folders, analytics and comments.",
+  "suggestedPrompts": [
+    "Upload ~/Movies/film.mp4 to my channel as a private video",
+    "Which of my videos were watched longest this month?",
+    "Show me the comments nobody has answered yet"
+  ],
+  "author": {
+    "name": "OmniBrains",
+    "url": "https://omnibrains.org"
+  },
+  "homepage": "https://github.com/jstevoh/sendreel",
+  "repository": "https://github.com/jstevoh/sendreel",
+  "license": "MIT",
+  "keywords": [
+    "youtube",
+    "video-upload",
+    "captions",
+    "chapters",
+    "shorts",
+    "analytics",
+    "creator-tools",
+    "mcp"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "sendreel",
+  "version": "0.1.0",
+  "description": "Upload and manage your videos on YouTube from Claude, Codex, Antigravity or any MCP assistant: resumable uploads that go up private, a queue past the daily limit, captions, chapters, credits, Shorts, whole folders, analytics and comments.",
+  "author": {
+    "name": "OmniBrains",
+    "url": "https://omnibrains.org"
+  },
+  "homepage": "https://github.com/jstevoh/sendreel",
+  "repository": "https://github.com/jstevoh/sendreel",
+  "license": "MIT",
+  "keywords": [
+    "youtube",
+    "video-upload",
+    "captions",
+    "chapters",
+    "shorts",
+    "analytics",
+    "creator-tools",
+    "mcp"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "name": "sendreel",
+  "version": "0.1.0",
+  "description": "Upload and manage your videos on YouTube from Claude, Codex, Antigravity or any MCP assistant: resumable uploads that go up private, a queue past the daily limit, captions, chapters, credits, Shorts, whole folders, analytics and comments.",
+  "type": "module",
+  "bin": {
+    "sendreel": "src/sendreel.js"
+  },
+  "main": "src/sendreel.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "os": [
+    "darwin",
+    "linux",
+    "win32"
+  ],
+  "license": "MIT",
+  "author": "OmniBrains (https://omnibrains.org)",
+  "homepage": "https://github.com/jstevoh/sendreel#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jstevoh/sendreel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jstevoh/sendreel/issues"
+  },
+  "keywords": [
+    "youtube",
+    "youtube-upload",
+    "video-upload",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "claude",
+    "claude-code",
+    "codex",
+    "antigravity",
+    "captions",
+    "chapters",
+    "shorts",
+    "youtube-analytics",
+    "creator-tools"
+  ],
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node test/youtube.mjs && node test/repotest.mjs",
+    "test:quick": "node test/youtube.mjs --no-mutants"
+  }
+}

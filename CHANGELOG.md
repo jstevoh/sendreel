@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.1.0 (2026-11-29)
+
+The first public release: YouTube.
+
+- **Uploads** that resume across dropped connections, expired sign-ins and a closed
+  app, never making a second copy; private unless asked; a sidecar card per film.
+- **A queue** past YouTube's daily upload limit and quota, finished by an hourly
+  drain (LaunchAgent on macOS, systemd user timer on Linux, Task Scheduler on
+  Windows) with a notification; `queue_folder` for a whole folder (dry run first,
+  all or nothing); `release_plan` to space a batch at a clock time.
+- **Words**: chapters held to YouTube's rules, captions (.srt, .vtt), other
+  languages, a credits line from settings.json under every description.
+- **Shorts** checked from the file itself (3:00 or less, square or vertical), #Shorts once.
+- **replace_video**, playlists, thumbnails, a channel manifest with views and likes.
+- **Analytics** (opt-in, read-only): watch time, retention by tenth, traffic sources, search terms.
+- **Comments** (opt-in): unanswered and held threads, replies checked before sending.
+- `npx sendreel setup` checks every step and prints the fix for the first not done.
+- Channels: npm, a Claude Code plugin and marketplace with a skill, a Claude Desktop
+  extension (.mcpb), Codex and Antigravity plugin files.
+- **Preview:** Vimeo (`vimeo_*` tools), built and tested against a stand-in of
+  Vimeo's API, not yet run against a live account. TikTok drafts are planned.

@@ -1,0 +1,126 @@
+#!/usr/bin/env node
+/**
+ * `node test/repotest.mjs`: the repository's own rules, run last by `npm test`.
+ *
+ *   (a) every test file in test/ is run by `npm test`, so a check cannot be
+ *       written and then never run: each is the script itself or imported by
+ *       a script `npm test` names.
+ *   (b) every channel's file (the Claude Code, Codex and Antigravity plugins,
+ *       both marketplaces, .mcp.json, mcp_config.json and the Desktop
+ *       extension's manifest) is what scripts/manifests.mjs makes from
+ *       package.json: one version and one description everywhere, and each
+ *       plugin starts this very version of the server.
+ *   (c) no shipped text holds a home or machine folder, an email address or a
+ *       model's name; shown to catch a line planted in the server, a module, a
+ *       test and the skill, each at its file and line.
+ *   (d) `npm pack --dry-run` packs the server and every module beside it, the
+ *       licence and the README, and no test.
+ *   (e) the command runs as npx runs it, through a link in a bin folder:
+ *       `sendreel setup` with an empty folder exits 1 and names the client
+ *       file, and the protocol answers `initialize` with this package's
+ *       version.
+ *   (f) the release publishes by trusted publishing: release.yml asks for an
+ *       OIDC token, updates npm to 11.5.1 or later and publishes with
+ *       provenance.
+ */
+import { spawnSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { madeFiles } from '../scripts/manifests.mjs';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const failures = [];
+const check = (ok, what, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok || !detail ? '' : `  [${detail}]`}`); if (!ok) failures.push(what); };
+
+// (a) every test is run.
+const testScript = pkg.scripts.test;
+const named = [...testScript.matchAll(/node (test\/[\w.]+\.mjs)/g)].map((m) => path.basename(m[1]));
+const imported = named.flatMap((f) => [...fs.readFileSync(path.join(ROOT, 'test', f), 'utf8').matchAll(/from '\.\/([\w.]+\.mjs)'/g)].map((m) => m[1]));
+const tests = fs.readdirSync(path.join(ROOT, 'test')).filter((f) => f.endsWith('.mjs'));
+const unrun = tests.filter((f) => !named.includes(f) && !imported.includes(f));
+check(tests.length >= 7 && unrun.length === 0, `(a) every test file is run by npm test (${tests.length} files)`, unrun.join(', '));
+
+// (b) the channel files.
+const stale = madeFiles(ROOT).filter((f) => f.want !== f.have);
+check(stale.length === 0, '(b) every channel file is what scripts/manifests.mjs makes from package.json', stale.map((f) => `${f.file}: run node scripts/manifests.mjs`).join('; '));
+const mcp = JSON.parse(fs.readFileSync(path.join(ROOT, '.mcp.json'), 'utf8'));
+check(mcp.mcpServers?.sendreel?.args?.includes(`sendreel@${pkg.version}`), `(b) the plugins start sendreel@${pkg.version}`);
+
+// (c) nothing private.
+export const BANNED = [
+  [/\/Users\/[a-z]|\/home\/[a-z]|\/root\/|\/mnt\/[a-z]|\b[a-z]:\\{1,2}Users\\{1,2}[a-z]/i, 'a home or machine folder'],
+  // Not after ':' or '/': a URL's user:password@host (the Vimeo test refuses one) is not an address.
+  [/(?<![:/\w.%+-])[A-Za-z0-9._%+-]+@(?!anthropic\.com|example\.(?:com|org))[A-Za-z0-9.-]+\.[a-z]{2,}/, 'an address'],
+  [/\b(opus|sonnet|haiku|fable|gpt-?\d|gemini|hydrogen|carbon)(?![a-z-])/i, 'a model'],
+];
+const TEXT = /\.(m?js|json|md|ya?ml|txt|toml)$|^(LICENSE|\.gitignore|\.gitattributes)$/;
+const SELF = path.join('test', 'repotest.mjs');
+function scan(root) {
+  const hits = []; let files = 0;
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (['.git', 'node_modules'].includes(e.name)) continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { walk(p); continue; }
+      const rel = path.relative(root, p);
+      if (!TEXT.test(e.name) || rel === SELF) continue;
+      files++;
+      fs.readFileSync(p, 'utf8').split('\n').forEach((line, i) => {
+        for (const [re, what] of BANNED) if (re.test(line)) hits.push(`${rel}:${i + 1} ${what}`);
+      });
+    }
+  };
+  walk(root);
+  return Object.assign(hits, { files });
+}
+const hits = scan(ROOT);
+check(hits.files >= 20 && hits.length === 0, `(c) no home or machine folder, address or model name, over ${hits.files} files`, hits.slice(0, 6).join('; '));
+// Planted in a copy: the words are put together here so this file holds none of them.
+const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'sendreel-scan-'));
+for (const d of ['src', 'test', 'skills']) fs.cpSync(path.join(ROOT, d), path.join(copy, d), { recursive: true });
+const plants = [[path.join('src', 'sendreel.js'), `// saved in /ho${'me'}/someone/films`], [path.join('src', 'youtube', 'vimeo.js'), `// mail someone${'@'}somewhere.net`],
+  [path.join('test', 'youtube.mjs'), `// written by Son${'net'} 4`], [path.join('skills', 'sendreel', 'SKILL.md'), `see C:\\Us${'ers'}\\someone\\clips`]];
+for (const [f, line] of plants) fs.appendFileSync(path.join(copy, f), `\n${line}\n`);
+const planted = scan(copy);
+const caught = plants.filter(([f, line]) => planted.some((h) => h.startsWith(`${f}:${fs.readFileSync(path.join(copy, f), 'utf8').split('\n').indexOf(line) + 1} `)));
+check(caught.length === plants.length, '(c) a line planted in the server, a module, a test and the skill is each reported at its file and line', `${caught.length}/${plants.length}`);
+fs.rmSync(copy, { recursive: true, force: true });
+
+// (d) what npm packs.
+const packed = spawnSync('npm', ['pack', '--dry-run', '--json'], { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32' });
+let names = [];
+try { names = JSON.parse(packed.stdout.slice(packed.stdout.indexOf('['))).at(0).files.map((f) => f.path); } catch { /* checked below */ }
+const mods = fs.readdirSync(path.join(ROOT, 'src', 'youtube')).filter((f) => f.endsWith('.js')).map((f) => `src/youtube/${f}`);
+check(names.includes('src/sendreel.js') && mods.every((m) => names.includes(m)) && names.includes('LICENSE') && names.includes('README.md') && !names.some((n) => n.startsWith('test/')),
+  `(d) npm packs the server, its ${mods.length} modules, the licence and the README, and no test`, `${names.length} files: ${names.join(', ').slice(0, 300)}`);
+
+// (e) the command through a bin link, as npx runs it.
+if (process.platform !== 'win32') {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'sendreel-bin-'));
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'sendreel-conf-'));
+  fs.symlinkSync(path.join(ROOT, 'src', 'sendreel.js'), path.join(bin, 'sendreel'));
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, SENDREEL_DIR: empty, CHROMAGLASS_YOUTUBE_DIR: '' };
+  const setup = spawnSync('sendreel', ['setup'], { env, encoding: 'utf8', timeout: 20_000 });
+  check(setup.status === 1 && /TODO {2}Google client file/.test(setup.stdout + setup.stderr), '(e) `sendreel setup` through a bin link exits 1 and names the client file', `exit ${setup.status}: ${String(setup.error ?? '')}${`${setup.stdout}${setup.stderr}`.slice(0, 200)}`);
+  const version = await new Promise((resolve) => {
+    const p = spawn('sendreel', [], { env, stdio: ['pipe', 'pipe', 'ignore'] });
+    let out = '';
+    const done = (v) => { p.kill(); resolve(v); };
+    p.stdout.on('data', (b) => { out += b; const line = out.split('\n').find((l) => l.includes('"serverInfo"')); if (line) done(JSON.parse(line).result.serverInfo); });
+    p.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'repotest', version: '1' } } })}\n`);
+    setTimeout(() => done(null), 10_000);
+  });
+  check(version?.name === 'sendreel' && version?.version === pkg.version, `(e) the server answers initialize as sendreel ${pkg.version}`, JSON.stringify(version));
+  fs.rmSync(bin, { recursive: true, force: true }); fs.rmSync(empty, { recursive: true, force: true });
+}
+
+// (f) the release.
+const release = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+check(/id-token:\s*write/.test(release) && /npm install -g npm@\^11\.5\.1/.test(release) && /npm publish --provenance --access public/.test(release) && !/NPM_TOKEN|NODE_AUTH_TOKEN/.test(release),
+  '(f) the release publishes by trusted publishing (OIDC, npm 11.5.1+, provenance) and names no npm token');
+
+console.log(failures.length ? `\n${failures.length} FAILED.` : '\nAll repository checks pass.');
+process.exit(failures.length ? 1 : 0);

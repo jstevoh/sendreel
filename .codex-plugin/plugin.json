@@ -1,0 +1,42 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "sendreel",
+  "version": "0.1.0",
+  "description": "Upload and manage your videos on YouTube from Claude, Codex, Antigravity or any MCP assistant: resumable uploads that go up private, a queue past the daily limit, captions, chapters, credits, Shorts, whole folders, analytics and comments.",
+  "author": {
+    "name": "OmniBrains",
+    "url": "https://omnibrains.org"
+  },
+  "homepage": "https://github.com/jstevoh/sendreel",
+  "repository": "https://github.com/jstevoh/sendreel",
+  "license": "MIT",
+  "keywords": [
+    "youtube",
+    "video-upload",
+    "captions",
+    "chapters",
+    "shorts",
+    "analytics",
+    "creator-tools",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "sendreel",
+    "shortDescription": "Upload and manage your YouTube videos from your assistant: private-first resumable uploads, captions, chapters, credits, Shorts, folders, analytics and comments.",
+    "longDescription": "Upload and manage your videos on YouTube from Claude, Codex, Antigravity or any MCP assistant: resumable uploads that go up private, a queue past the daily limit, captions, chapters, credits, Shorts, whole folders, analytics and comments.",
+    "developerName": "OmniBrains",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Upload ~/Movies/film.mp4 to my channel as a private video",
+      "Which of my videos were watched longest this month?",
+      "Show me the comments nobody has answered yet"
+    ],
+    "websiteURL": "https://omnibrains.org"
+  }
+}

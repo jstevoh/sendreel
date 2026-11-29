@@ -1,0 +1,66 @@
+# sendreel plan
+
+What is open, in order, and what was tried and failed. Items keep the ids they had in
+the ChromaGlass plan where sendreel was built (44i-*); new items here are S-1, S-2, ...
+Mark an item shipped with its PR when it lands, and add every gap found on the way.
+
+## Shipped
+
+- **0.1.0 (2026-11-29): the first public release, YouTube.** Everything in
+  CHANGELOG.md's 0.1.0. Built in ChromaGlass as 44i (the connector, 2026-11-08) and
+  44i-2a to 44i-2g (2026-11-28): lift-out, words, Shorts and folders, analytics,
+  comments, the Vimeo build. Lifted into this repository with the server renamed
+  `src/sendreel.js`, the drain's label `org.omnibrains.sendreel-drain` (44i-2a-1), the
+  checks under `test/`, and the channel files made by `scripts/manifests.mjs`.
+
+## Next, in order
+
+1. **S-1. Trusted publishing.** 0.1.0 was published once by hand (npm sets a trusted
+   publisher only on a package that exists). Set the trusted publisher on npmjs.com
+   (sendreel, GitHub Actions, jstevoh/sendreel, release.yml) and let the next release
+   publish by OIDC with provenance; then set the package to disallow tokens.
+2. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload
+   access (about 2026-12-05). Then one real upload, read back with `vimeo_status`;
+   anything the real API answers differently from the stand-in goes into
+   `test/youtubeVimeo.mjs` first. Then 0.2.0 drops "preview".
+3. **44i-2h. TikTok drafts.** The Content Posting API's upload mode lands a clip in
+   the TikTok inbox to finish on the phone (public posting waits on TikTok's audit of
+   an app; each user makes their own developer app once).
+4. **S-2. Listings.** The MCP registry (registry.modelcontextprotocol.io, `server.json`
+   with the npm package), Anthropic's plugin directory, and community lists. Drafts
+   first; posting needs the owner's OK.
+5. **S-3. An icon** for the plugins and the Desktop extension (the validators warn
+   without one).
+
+## Open
+
+- **44i-2a-2.** The Windows drain's output has nowhere to go (Task Scheduler takes no
+  redirect without a shell); `upload_status` is the record there.
+- **44i-2b-3.** A film with several pieces credits one `{music}`; an album film needs a
+  credits line of its own, or a list form of `music`.
+- **44i-2b-4.** The fixed timeouts in the `loopback`, `setup` and `settingsKeys` lines
+  wait a set time rather than on an exit.
+- **44i-2c-1.** reelreader's `best.mp4` is landscape, so it is refused as a Short; a
+  9:16 cut belongs in reelreader.
+- **44i-2c-3.** AVI and other kinds are not read, so a Short in one is refused ("export
+  it as MP4"), and its chapters are not held to its length.
+- **44i-2d-2.** Retention by audience (`audienceType`) and by day are in the API and not
+  asked for yet.
+- **44i-2e-1.** Approving or rejecting a held comment (`comments.setModerationStatus`)
+  is not built; pinning and hearting are not in the API.
+- **44i-2g-2.** Replacing a film on Vimeo (`POST /videos/{id}/versions`): not built.
+- **44i-2g-3.** Sidecar cards and queued uploads for Vimeo: not built.
+- **S-4. Native Windows in CI.** The tests build fake `PATH` bins with `:`; the
+  scheduler plans for Windows are checked as printed commands on Linux and macOS only.
+- **S-5. One-click sign-in.** Each user makes their own Google project today. A shared,
+  Google-verified client would remove that step but share one 10,000-unit quota and
+  needs Google's review; only if users ask.
+- **S-6. The old label on the owner's Mac.** A Mac that installed the drain from the
+  ChromaGlass copy has `art.chromaglass.youtube-drain`; `uninstall-agent` from that copy,
+  then `install-agent` from the package.
+
+## Tried and failed
+
+- Fetching developer.vimeo.com's pages: an empty JavaScript shell. Vimeo's OpenAPI file
+  (raw.githubusercontent.com/vimeo/openapi/master/api.yaml) and `npm pack @vimeo/vimeo`
+  are what the Vimeo code was checked against.

@@ -1,0 +1,65 @@
+# A release: the Claude Desktop extension on the GitHub release, and the package
+# on npm. The plugins (Claude Code, Codex, Antigravity) are read from this
+# repository at the released commit and start `npx -y sendreel@<version>`, so the
+# release first holds their files to this version. Started by hand (Actions ->
+# release -> Run workflow, on main): the tag v<package.json version> is made here,
+# at the commit it ran on, so nobody has to push a tag. A tag pushed by hand
+# starts it too.
+#
+# npm by trusted publishing: npm trusts this workflow in this repository (set on
+# the package's npm page) and takes a short-lived token from GitHub's OIDC, so no
+# long-lived npm token sits anywhere. npm sets a trusted publisher only on a
+# package that exists, so 0.1.0 was published once by hand by the owner; a
+# version already on npm is skipped here, and the rest of the release still runs.
+# Trusted publishing needs `id-token: write` and npm 11.5.1 or later, so the step
+# updates npm first. test/repotest.mjs (f) fails if a token comes back into this file.
+name: release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+  id-token: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: The tag is the package's version, and not released before
+        run: |
+          TAG="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$TAG" ]; then echo "::error::tag $GITHUB_REF_NAME is not package.json's $TAG"; exit 1; fi
+          if [ "$GITHUB_REF_TYPE" != tag ] && git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then echo "::error::$TAG is already released: raise the version first"; exit 1; fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+      - name: The tests, on the commit being released
+        run: npm test
+      - name: Every channel carries this version
+        run: node scripts/manifests.mjs --check
+      - name: The Claude Desktop extension
+        run: node scripts/mcpb.mjs sendreel.mcpb
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="${TAG#v}" '$0 ~ "^## "v" " {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          cat >> notes.md <<'NOTES'
+
+          ## Install or update
+
+          - Any MCP client: `npx -y sendreel@latest` (first `npx sendreel setup`, then `npx sendreel login`)
+          - Claude Code: `claude plugin marketplace add jstevoh/sendreel` then `claude plugin install sendreel@sendreel`; later `/plugin marketplace update sendreel`
+          - Claude Desktop: open `sendreel.mcpb` below
+          - Codex: `codex plugin marketplace add jstevoh/sendreel`; Antigravity: `agy plugin install https://github.com/jstevoh/sendreel`
+          NOTES
+          gh release create "$TAG" sendreel.mcpb --target "$GITHUB_SHA" --title "sendreel $TAG" --notes-file notes.md
+      - name: npm (trusted publishing, by OIDC)
+        run: |
+          V="$(node -p "require('./package.json').version")"
+          if [ "$(npm view "sendreel@$V" version 2>/dev/null)" = "$V" ]; then echo "::notice::sendreel@$V is already on npm: skipped"; exit 0; fi
+          npm install -g npm@^11.5.1
+          npm publish --provenance --access public

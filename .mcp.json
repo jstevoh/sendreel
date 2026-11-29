@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "sendreel": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "sendreel@0.1.0"
+      ]
+    }
+  }
+}
