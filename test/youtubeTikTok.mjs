@@ -34,6 +34,11 @@ import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const EXIT_WAIT_MS = 15_000;
+/* How long a command that ends by itself (setup, tiktok-login, tiktok-logout) is given to end. It
+   waits on the exit, so a correct run costs only its own time; the bound is for a mutant that hangs.
+   Eight seconds was too few for `setup` on a two-core CI runner with eight scenarios beside it
+   (Node 22, 2026-11-29: the unchanged copy printed nothing before it was killed). */
+const CLI_WAIT_MS = 30_000;
 
 const MiB = 1024 * 1024;
 const CH = 5 * MiB;
@@ -196,7 +201,7 @@ export async function tiktokScenario({ server, start, env, dir, g, line, logs, g
   const cli = async (args, input) => {
     const c = start(server, tenv, args); logs.push(c.out); mine.push(c.out);
     if (input !== undefined) c.child.stdin.end(input);
-    const code = await Promise.race([c.exited, sleep(8000).then(() => 'hung')]);
+    const code = await Promise.race([c.exited, sleep(CLI_WAIT_MS).then(() => 'hung')]);
     if (code === 'hung') await c.kill();
     return { code, text: c.out.all };
   };
@@ -213,7 +218,7 @@ export async function tiktokScenario({ server, start, env, dir, g, line, logs, g
       const back = r.headers.get('location');
       if (back) await fetch(back).catch(() => {});
     }
-    const code = await Promise.race([c.exited, sleep(8000).then(() => 'hung')]);
+    const code = await Promise.race([c.exited, sleep(CLI_WAIT_MS).then(() => 'hung')]);
     if (code === 'hung') await c.kill();
     return { code, text: c.out.all, url, forged };
   };
