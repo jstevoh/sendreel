@@ -13,6 +13,12 @@
 # version already on npm is skipped here, and the rest of the release still runs.
 # Trusted publishing needs `id-token: write` and npm 11.5.1 or later, so the step
 # updates npm first. test/repotest.mjs (f) fails if a token comes back into this file.
+#
+# Last, the MCP registry: the `registry` job runs registry.yml (the same steps as a
+# hand run) once the release job has finished, so the entry goes up only for a
+# version that is on npm. It gets only `contents: read` and `id-token: write`, the
+# registry's OIDC login. If it fails, the release itself stands; run `registry` by
+# hand once the cause is fixed. test/repotest.mjs (g) fails if the job goes.
 name: release
 on:
   workflow_dispatch:
@@ -63,3 +69,9 @@ jobs:
           if [ "$(npm view "sendreel@$V" version 2>/dev/null)" = "$V" ]; then echo "::notice::sendreel@$V is already on npm: skipped"; exit 0; fi
           npm install -g npm@^11.5.1
           npm publish --provenance --access public
+  registry:
+    needs: release
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/registry.yml

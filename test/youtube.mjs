@@ -379,6 +379,18 @@ async function scenario(server, gport) {
     const list = await a.rpc('tools/list', {});
     const names = (list.result?.tools ?? []).map((t) => t.name);
     line('protocol', `it speaks MCP: initialize with a guide, and its twenty-seven tools listed (${names.join(', ')})`, init.result?.serverInfo?.name === 'sendreel' && /PRIVATE/.test(init.result?.instructions ?? '') && names.length === 27 && ['vimeo_account', 'vimeo_upload', 'vimeo_status', 'vimeo_update', 'vimeo_showcases', 'vimeo_create_showcase', 'vimeo_add_to_showcase'].every((x) => names.includes(x)) && names.includes('analytics') && names.includes('comments') && names.includes('reply_comment') && names.includes('queue_folder') && names.includes('add_captions') && names.includes('list_captions'));
+    /* The tool annotations (youtube/tools.js says why): every tool carries a title and all four
+       hints, and the hints say what it does. The lists here are the spec: a read changes nothing,
+       and the calls that change what the channel already shows, or speak in public under the
+       owner's name, are destructive, so a client asks the owner before them. */
+    const tools = list.result?.tools ?? [];
+    const HINT_KEYS = ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'];
+    const unhinted = tools.filter((t) => !(typeof t.annotations?.title === 'string' && t.annotations.title) || !HINT_KEYS.every((k) => typeof t.annotations?.[k] === 'boolean')).map((t) => t.name);
+    line('annotations', `every tool carries a title and the four MCP hints${unhinted.length ? ` (missing: ${unhinted.join(', ')})` : ''}`, tools.length === 27 && unhinted.length === 0);
+    const READS = ['analytics', 'channel', 'list_videos', 'upload_status', 'list_captions', 'list_playlists', 'comments', 'vimeo_account', 'vimeo_status', 'vimeo_showcases'];
+    const DESTRUCTIVE = ['update_video', 'release_plan', 'set_thumbnail', 'reply_comment', 'vimeo_update'];
+    const wrongHint = tools.filter((t) => (t.annotations?.readOnlyHint === true) !== READS.includes(t.name) || (t.annotations?.destructiveHint === true) !== DESTRUCTIVE.includes(t.name)).map((t) => t.name);
+    line('writeHints', `reads say read-only, and the calls that change what the channel shows or post in public say destructive${wrongHint.length ? ` (wrong: ${wrongHint.join(', ')})` : ''}`, tools.length === 27 && wrongHint.length === 0);
     const before = g.refreshes;
     const ch = await a.tool('channel');
     line('refresh', 'an access key Google refuses is refreshed once and the call goes through', !ch.error && ch.v.title === 'Stand-in Channel' && g.refreshes === before + 1 && g.rejected401 >= 1, ch.text.slice(0, 160));
@@ -855,6 +867,11 @@ async function scenario(server, gport) {
 // ── The mutants: each rule taken out of a copy of the server ───────────
 
 const MUTANTS = [
+  { rule: 'annotations', in: 'youtube/tools.js', find: ', annotations: { title: HINTS[t.name]?.[0], ...HINTS[t.name]?.[1] }', replace: '' },
+  { rule: 'annotations', in: 'youtube/tools.js', find: "  vimeo_add_to_showcase: ['Add to a Vimeo showcase', RESUMES],\n", replace: '', as: 'oneUnhinted' },
+  { rule: 'writeHints', in: 'youtube/tools.js', find: "reply_comment: ['Reply to a comment (public)', PUBLIC_WORDS]", replace: "reply_comment: ['Reply to a comment (public)', ADD]", as: 'replyHint' },
+  { rule: 'writeHints', in: 'youtube/tools.js', find: "update_video: [\"Change a video's details\", CHANGE]", replace: "update_video: [\"Change a video's details\", RESUMES]", as: 'updateHint' },
+  { rule: 'writeHints', in: 'youtube/tools.js', find: "  channel: ['Channel', READ],", replace: "  channel: ['Channel', LOCAL],", as: 'readHint' },
   { rule: 'loopback', find: "if (u.protocol !== 'http:' || u.hostname !== '127.0.0.1') throw", replace: 'if (false) throw' },
   { rule: 'state', find: "if (q.get('state') !== state)", replace: 'if (false)' },
   { rule: 'pkce', find: 'grant_type: \'authorization_code\', code_verifier: verifier', replace: 'grant_type: \'authorization_code\'' },

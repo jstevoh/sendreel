@@ -23,7 +23,15 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   separate "disallow tokens" option, and says trusted publishers keep working under
   every choice). Check: `npm view sendreel@<version> _npmUser` names GitHub Actions.
 
-- **S-8 (2026-11-29): a typo is told, not served.** `npx sendreel stup`, `--help` and
+- **S-8 (2026-11-29): tool annotations.** Every tool carries a title and MCP's four hints
+  (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), set in one table in
+  `src/youtube/tools.js`, so a client lets reads through without a prompt and asks before the
+  calls that change what the channel shows or post in public (update_video, release_plan,
+  set_thumbnail, vimeo_update, reply_comment). Anthropic's directory expects them. Checks:
+  the `annotations` and `writeHints` lines, five mutants. A new tool (TikTok's) needs a row in
+  that table and in those lines' lists.
+
+- **S-10 (2026-11-29): a typo is told, not served.** `npx sendreel stup`, `--help` and
   `--version` fell through to the MCP server, which sat waiting on standard input with no
   word to the person at the terminal (found on main at 16b9588). Now only no command at
   all starts the server; `--help` prints the command list and `--version` the version
@@ -47,7 +55,9 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
      made by scripts/manifests.mjs, and `registry.yml`, run by hand, publishing by
      GitHub OIDC (repotest (g)). The registry takes an npm version only if its
      package.json carries the mcpName, so the first entry is the first release after
-     this: 0.1.2 (0.1.1 went out before the merge, without it). Then run `registry` after every release.
+     this: 0.1.2 (0.1.1 went out before the merge, without it). From 0.1.3 on the
+     `release` workflow runs `registry` as its last job (S-8), so nobody runs it by hand
+     after a release; a hand run is only for retrying a listing that failed.
    - S-2b: the community lists and Anthropic's directories (the owner said yes to all,
      2026-11-29). Glama already indexes the repository; README carries its badge, which
      punkpeye/awesome-mcp-servers requires before it merges an entry. Anthropic's plugin
@@ -59,6 +69,16 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
    without one).
 
 ## Open
+
+- **S-8 (2026-11-29): the release lists itself.** `release.yml`'s last job calls
+  `registry.yml` (now `workflow_call` as well as by hand) after the release job, with
+  only `contents: read` and `id-token: write`; the mcpName check asks npm up to ten
+  times, fifteen seconds apart, because npm's read side lags a fresh publish.
+  repotest (g) holds it and catches six broken copies. Shipped when the first release
+  through it (0.1.3) shows in the registry: `curl -s
+  'https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jstevoh/sendreel'`.
+- **S-9. Actions pinned to commit SHAs**, Dependabot for github-actions, and a
+  repotest rule that refuses an unpinned `uses:` (the next PR after S-8).
 
 - **S-7. The checks' fixed waits.** The control copy failed `settingsKeys` on Node 20 in
   CI (three seconds was too short on a loaded two-core runner); the waits for a server
