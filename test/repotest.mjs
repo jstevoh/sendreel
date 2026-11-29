@@ -48,7 +48,10 @@
  *       and the setup form requires what `npx sendreel setup` prints and warns
  *       against pasting the key folder. Shown to fail on a copy with the setup
  *       form's required field, and SECURITY.md's private link, taken out.
- *   (k) the README's troubleshooting quotes what the server says: each entry names
+ *   (k) no scenario waits on a clock for a process to stop (PLAN S-7, 44i-2b-4):
+ *       nothing in test/ races an exit against a sleep, which is what let a
+ *       loaded runner fail an unchanged copy; shown to catch one planted line.
+ *   (l) the README's troubleshooting quotes what the server says: each entry names
  *       the words a person sees (the expired sign-in, the spent quota, the upload
  *       limit) and its fix, and those words are still in the server, so a reworded
  *       message cannot leave the README pointing at text nobody will see. Shown to
@@ -278,8 +281,15 @@ fs.writeFileSync(path.join(helpCopy, 'SECURITY.md'), fs.readFileSync(path.join(h
 const noLink = helpDocs(helpCopy).filter((m) => !noReq.includes(m));
 check(noReq.some((m) => m.startsWith('setup-help.yml')) && noLink.some((m) => m.startsWith('SECURITY.md')), '(j) a copy with the setup field made optional, then SECURITY.md pointed at public issues, fails each', JSON.stringify({ noReq, noLink }));
 fs.rmSync(helpCopy, { recursive: true, force: true });
+// (k) no exit raced against a clock.
+const CLOCKED_EXIT = /Promise\.race\(\[[^\]]*\.exited[^\]]*\bsleep\(|Promise\.race\(\[[^\]]*\bsleep\([^\]]*\.exited/;
+const clocked = (text) => text.split('\n').flatMap((l, i) => (CLOCKED_EXIT.test(l) ? [i + 1] : []));
+const testFiles = fs.readdirSync(path.join(ROOT, 'test')).filter((f) => f.endsWith('.mjs') && f !== 'repotest.mjs');
+const clockHits = testFiles.flatMap((f) => clocked(fs.readFileSync(path.join(ROOT, 'test', f), 'utf8')).map((n) => `test/${f}:${n}`));
+const plantedClock = clocked(`const a = 1;\n    const code = await Promise.race([p.exited, sl${'eep'}(5000).then(() => 'timeout')]);\n`);
+check(clockHits.length === 0 && plantedClock.join() === '2', `(k) no test in test/ races a process's exit against a sleep, over ${testFiles.length} files (a planted one is caught at its line)`, clockHits.join(', '));
 
-// (k) the README's troubleshooting and the server's own words.
+// (l) the README's troubleshooting and the server's own words.
 export function troubleshooting(root) {
   const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
   const readme = read('README.md'), server = read('src', 'sendreel.js');
@@ -295,13 +305,13 @@ export function troubleshooting(root) {
   return wrong;
 }
 const tsWrong = troubleshooting(ROOT);
-check(tsWrong.length === 0, '(k) README troubleshooting quotes the server: the 7-day sign-out, the spent quota, the upload limit, each with its fix', tsWrong.join('; '));
+check(tsWrong.length === 0, '(l) README troubleshooting quotes the server: the 7-day sign-out, the spent quota, the upload limit, each with its fix', tsWrong.join('; '));
 const tsCopy = fs.mkdtempSync(path.join(os.tmpdir(), 'sendreel-ts-'));
 fs.cpSync(path.join(ROOT, 'README.md'), path.join(tsCopy, 'README.md'));
 fs.mkdirSync(path.join(tsCopy, 'src'));
 fs.writeFileSync(path.join(tsCopy, 'src', 'sendreel.js'), fs.readFileSync(path.join(ROOT, 'src', 'sendreel.js'), 'utf8').replace('The YouTube sign-in has expired or was revoked', 'Sign in again'));
 const tsReworded = troubleshooting(tsCopy);
-check(tsReworded.includes('server: "The YouTube sign-in has expired or was revoked"'), '(k) a copy whose sign-in message is reworded fails', tsReworded.join('; '));
+check(tsReworded.includes('server: "The YouTube sign-in has expired or was revoked"'), '(l) a copy whose sign-in message is reworded fails', tsReworded.join('; '));
 fs.rmSync(tsCopy, { recursive: true, force: true });
 
 console.log(failures.length ? `\n${failures.length} FAILED.` : '\nAll repository checks pass.');
