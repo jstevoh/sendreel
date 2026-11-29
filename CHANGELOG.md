@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Preview: TikTok drafts** (`tiktok_account`, `tiktok_upload`, `tiktok_status`;
+  `tiktok-login`, `tiktok-logout`). A film goes to the person's TikTok inbox as a
+  draft, in TikTok's chunks, resuming after a drop or a closed app within TikTok's
+  hour; the person finishes and posts it in the TikTok app. The sign-in asks only for
+  `user.info.basic` and `video.upload`, never the scope that posts. Each person makes
+  a TikTok developer app of their own (its sandbox is enough). Built and tested
+  against a stand-in of TikTok's API, not yet run against a live account.
+
 ## 0.1.3 (2026-11-29)
 
 Annotated tools, an icon, a command line that answers a typo, and a release that lists

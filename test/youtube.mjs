@@ -53,6 +53,7 @@ import { shortsScenario } from './youtubeShorts.mjs';
 import { ANALYTICS_MUTANTS, analyticsRoutes, analyticsScenario } from './youtubeAnalytics.mjs';
 import { COMMENTS_MUTANTS, commentRoutes, commentsScenario } from './youtubeComments.mjs';
 import { VIMEO_MUTANTS, vimeoRoutes, vimeoScenario } from './youtubeVimeo.mjs';
+import { TIKTOK_MUTANTS, tiktokRoutes, tiktokScenario } from './youtubeTikTok.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const MUTANT_ROOT = mkdtempSync(join(tmpdir(), 'sendreel-mutants-'));
@@ -200,6 +201,8 @@ function standIn(gport) {
       }
       // Vimeo (44i-2g) has its own tokens and its own answers (scripts/youtubeVimeo.mjs).
       if (p.startsWith('/vimeo/')) return await vimeoRoutes(g, req, res, p.slice('/vimeo'.length), q, { body });
+      // TikTok drafts (44i-2h): its consent page, tokens, inbox upload and upload URL (test/youtubeTikTok.mjs).
+      if (p.startsWith('/tiktok/')) return await tiktokRoutes(g, req, res, p.slice('/tiktok'.length), q, { body });
       if (!authed(req)) { g.rejected401++; await body(req); return err(res, 401, 'authError', 'Invalid Credentials'); }
       if (await captionRoutes(g, req, res, p, q, { json, err, body })) return;
       if (analyticsRoutes(g, req, res, p, q, { json, err })) return;
@@ -400,7 +403,7 @@ async function scenario(server, gport) {
     const init = await a.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } });
     const list = await a.rpc('tools/list', {});
     const names = (list.result?.tools ?? []).map((t) => t.name);
-    line('protocol', `it speaks MCP: initialize with a guide, and its twenty-seven tools listed (${names.join(', ')})`, init.result?.serverInfo?.name === 'sendreel' && /PRIVATE/.test(init.result?.instructions ?? '') && names.length === 27 && ['vimeo_account', 'vimeo_upload', 'vimeo_status', 'vimeo_update', 'vimeo_showcases', 'vimeo_create_showcase', 'vimeo_add_to_showcase'].every((x) => names.includes(x)) && names.includes('analytics') && names.includes('comments') && names.includes('reply_comment') && names.includes('queue_folder') && names.includes('add_captions') && names.includes('list_captions'));
+    line('protocol', `it speaks MCP: initialize with a guide, and its thirty tools listed (${names.join(', ')})`, init.result?.serverInfo?.name === 'sendreel' && /PRIVATE/.test(init.result?.instructions ?? '') && names.length === 30 && ['vimeo_account', 'vimeo_upload', 'vimeo_status', 'vimeo_update', 'vimeo_showcases', 'vimeo_create_showcase', 'vimeo_add_to_showcase'].every((x) => names.includes(x)) && names.includes('analytics') && names.includes('comments') && names.includes('reply_comment') && names.includes('queue_folder') && names.includes('add_captions') && names.includes('list_captions'));
     /* The tool annotations (youtube/tools.js says why): every tool carries a title and all four
        hints, and the hints say what it does. The lists here are the spec: a read changes nothing,
        and the calls that change what the channel already shows, or speak in public under the
@@ -408,11 +411,11 @@ async function scenario(server, gport) {
     const tools = list.result?.tools ?? [];
     const HINT_KEYS = ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'];
     const unhinted = tools.filter((t) => !(typeof t.annotations?.title === 'string' && t.annotations.title) || !HINT_KEYS.every((k) => typeof t.annotations?.[k] === 'boolean')).map((t) => t.name);
-    line('annotations', `every tool carries a title and the four MCP hints${unhinted.length ? ` (missing: ${unhinted.join(', ')})` : ''}`, tools.length === 27 && unhinted.length === 0);
-    const READS = ['analytics', 'channel', 'list_videos', 'upload_status', 'list_captions', 'list_playlists', 'comments', 'vimeo_account', 'vimeo_status', 'vimeo_showcases'];
+    line('annotations', `every tool carries a title and the four MCP hints${unhinted.length ? ` (missing: ${unhinted.join(', ')})` : ''}`, tools.length === 30 && unhinted.length === 0);
+    const READS = ['analytics', 'channel', 'list_videos', 'upload_status', 'list_captions', 'list_playlists', 'comments', 'vimeo_account', 'vimeo_status', 'vimeo_showcases', 'tiktok_account', 'tiktok_status'];
     const DESTRUCTIVE = ['update_video', 'release_plan', 'set_thumbnail', 'reply_comment', 'vimeo_update'];
     const wrongHint = tools.filter((t) => (t.annotations?.readOnlyHint === true) !== READS.includes(t.name) || (t.annotations?.destructiveHint === true) !== DESTRUCTIVE.includes(t.name)).map((t) => t.name);
-    line('writeHints', `reads say read-only, and the calls that change what the channel shows or post in public say destructive${wrongHint.length ? ` (wrong: ${wrongHint.join(', ')})` : ''}`, tools.length === 27 && wrongHint.length === 0);
+    line('writeHints', `reads say read-only, and the calls that change what the channel shows or post in public say destructive${wrongHint.length ? ` (wrong: ${wrongHint.join(', ')})` : ''}`, tools.length === 30 && wrongHint.length === 0);
     const before = g.refreshes;
     const ch = await a.tool('channel');
     line('refresh', 'an access key Google refuses is refreshed once and the call goes through', !ch.error && ch.v.title === 'Stand-in Channel' && g.refreshes === before + 1 && g.rejected401 >= 1, ch.text.slice(0, 160));
@@ -693,7 +696,7 @@ async function scenario(server, gport) {
       return { code, err: p.out.stderr, out: p.out.stdout };
     };
     const [cliTypo, cliHelp, cliVersion] = await Promise.all([cliRun(['stup']), cliRun(['--help']), cliRun(['--version'])]);
-    const words = ['setup', 'login', 'whoami', 'logout', 'vimeo-login', 'vimeo-logout', 'drain', 'install-agent', 'uninstall-agent', 'manifest'];
+    const words = ['setup', 'login', 'whoami', 'logout', 'vimeo-login', 'vimeo-logout', 'tiktok-login', 'tiktok-logout', 'drain', 'install-agent', 'uninstall-agent', 'manifest'];
     const pkgVersion = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')).version;
     line('cliTypo', 'a word that is not a command exits 2 at once, naming the near command and listing them all, and never starts the server',
       cliTypo.code === 2 && /"stup" is not a command\. Did you mean setup\?/.test(cliTypo.err) && words.every((w) => cliTypo.err.includes(`npx sendreel ${w}`)) && !/ready; keys in/.test(cliTypo.err),
@@ -860,6 +863,9 @@ async function scenario(server, gport) {
     // (q) Vimeo (44i-2g): a token from standard input, tus uploads that resume, showcases (scripts/youtubeVimeo.mjs)
     await vimeoScenario({ server, start, env, dir, g, line, logs, gport });
 
+    // (r) TikTok drafts (44i-2h): its own app and sign-in, chunked inbox uploads that resume, never a post (test/youtubeTikTok.mjs)
+    await tiktokScenario({ server, start, env, dir, g, line, logs, gport });
+
     // (i) nothing secret in any reply, the log, the manifest, uploads.json or the plist
     const manifestRaw = readText(join(conf, 'manifest.json'));
     const uploadsRaw = readText(join(conf, 'uploads.json'));
@@ -1010,6 +1016,7 @@ const MUTANTS = [
   ...ANALYTICS_MUTANTS,
   ...COMMENTS_MUTANTS,
   ...VIMEO_MUTANTS,
+  ...TIKTOK_MUTANTS,
 ];
 
 function mutant(m) {

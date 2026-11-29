@@ -59,6 +59,8 @@
  *   npx sendreel whoami            which channel the saved sign-in is
  *   pbpaste | npx sendreel vimeo-login   keep a Vimeo token read from standard input (44i-2g)
  *   npx sendreel vimeo-logout      revoke the Vimeo token and forget it
+ *   pbpaste | npx sendreel tiktok-login   keep a TikTok app's key and secret, then sign in (44i-2h)
+ *   npx sendreel tiktok-logout     disconnect the TikTok sign-in and forget it
  *   npx sendreel logout            revoke the sign-in and forget it
  *   npx sendreel drain             upload queued jobs whose wait has passed
  *   npx sendreel install-agent     install the hourly drain (LaunchAgent, systemd timer or Task Scheduler)
@@ -86,6 +88,7 @@ import { bindManifest, formatManifestTable, jobPlaylists, MANIFEST_STATUS, markV
 import { bindRelease, releasePlan } from './youtube/release.js';
 import { configDir, env, readSettings } from './youtube/settings.js';
 import { makeVimeo } from './youtube/vimeo.js';
+import { makeTikTok } from './youtube/tiktok.js';
 import { formatSetup, runSetup } from './youtube/setup.js';
 import { probeVideo } from './youtube/probe.js';
 import { checkShort, shortsNote, tagShort } from './youtube/shorts.js';
@@ -600,6 +603,9 @@ const MIME = { '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktim
 /* Vimeo (44i-2g, youtube/vimeo.js): its own token and folder beside this one, the same file guard. */
 let V;
 try { V = makeVimeo({ youtubeDir: DIR, run: 'npx sendreel', uploadable, kinds: MIME, log }); } catch (e) { log(e.message); process.exit(2); }
+/* TikTok drafts (44i-2h, youtube/tiktok.js): its own app, sign-in and folder, the same file guard. */
+let T;
+try { T = makeTikTok({ youtubeDir: DIR, run: 'npx sendreel', uploadable, log }); } catch (e) { log(e.message); process.exit(2); }
 
 /** Where Google has the upload: a byte count, or the finished video. */
 async function askOffset(job, retried = false) {
@@ -1216,7 +1222,10 @@ async function call(name, a = {}, onProgress = null) {
       return text(formatManifestTable(m.videos, a.status));
     }
     case 'mark_video': return text(markVideo(a));
-    default: return name?.startsWith('vimeo_') ? text(await V.call(name, a, onProgress)) : fail(`No such tool: ${name}`);
+    default:
+      if (name?.startsWith('vimeo_')) return text(await V.call(name, a, onProgress));
+      if (name?.startsWith('tiktok_')) return text(await T.call(name, a));
+      return fail(`No such tool: ${name}`);
   }
 }
 
@@ -1267,6 +1276,8 @@ const COMMANDS = [
   ['logout', 'revoke the sign-in and forget it'],
   ['vimeo-login', 'keep a Vimeo token read from standard input: pbpaste | npx sendreel vimeo-login'],
   ['vimeo-logout', 'revoke the Vimeo token and forget it'],
+  ['tiktok-login', "keep a TikTok app's key and secret, then sign in: pbpaste | npx sendreel tiktok-login"],
+  ['tiktok-logout', 'disconnect the TikTok sign-in and forget it'],
   ['drain', 'upload queued jobs whose wait has passed'],
   ['install-agent', 'install the hourly drain (LaunchAgent, systemd timer or Task Scheduler)'],
   ['uninstall-agent', 'remove it'],
@@ -1306,7 +1317,7 @@ if (command === '--version' || command === '-v' || command === 'version') {
 } else if (command === 'setup') {
   const r = await runSetup({
     dir: DIR, secretFile: SECRET_FILE, tokenFile: TOKEN_FILE, script: realpathSync(fileURLToPath(import.meta.url)), platform: PLATFORM, settings: SETTINGS,
-    client, loadToken, accessToken, channel, vimeo: () => V.setupLine(),
+    client, loadToken, accessToken, channel, vimeo: () => V.setupLine(), tiktok: () => T.setupLine(),
     agentFiles: () => { try { return agentPlan().files.map((f) => f.path); } catch { return null; } },
   });
   process.stdout.write(`${formatSetup(r)}\n`);
@@ -1318,6 +1329,14 @@ if (command === '--version' || command === '-v' || command === 'version') {
     if (command === 'vimeo-logout') log(await V.logout());
     else if (process.stdin.isTTY) throw new Error('Pipe the token in: press Vimeo\'s copy button, then run: pbpaste | npx sendreel vimeo-login');
     else { const b = []; for await (const c of process.stdin) b.push(c); log(await V.login(Buffer.concat(b).toString('utf8'))); }
+    process.exit(0);
+  } catch (e) { log(`failed: ${e?.message ?? e}`); process.exit(1); }
+} else if (command === 'tiktok-login' || command === 'tiktok-logout') {
+  /* The app's key and secret only from standard input or client.json (youtube/tiktok.js says why). */
+  try {
+    if (command === 'tiktok-logout') log(await T.logout());
+    else if (process.stdin.isTTY) log(await T.login());
+    else { const b = []; for await (const c of process.stdin) b.push(c); log(await T.login(Buffer.concat(b).toString('utf8'))); }
     process.exit(0);
   } catch (e) { log(`failed: ${e?.message ?? e}`); process.exit(1); }
 } else if (command === 'login' || command === 'logout' || command === 'whoami' || command === 'drain' || command === 'install-agent' || command === 'uninstall-agent' || command === 'manifest') {

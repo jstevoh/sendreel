@@ -35,9 +35,11 @@ What it leaves out on purpose: **deleting** (one click in Studio, and it cannot 
 undone), and what YouTube's API does not offer (end screens, cards, copyright
 disputes, community posts).
 
-**Coming:** Vimeo is in this release as a **preview** (`vimeo_*` tools, built and
-tested against a stand-in of Vimeo's API, waiting on its first live account run).
-**TikTok** drafts are planned. Both will be announced in the changelog.
+**Previews:** Vimeo (`vimeo_*` tools) and **TikTok drafts** (`tiktok_*` tools) are
+built and tested against stand-ins of each API, and wait on their first live account
+run. A TikTok draft lands in your TikTok inbox and nothing is posted: you finish it
+(sound, caption, who can see it) and post it in the TikTok app. Both will be
+announced in the changelog when they leave preview.
 
 ## Set up (once, about ten minutes)
 
@@ -57,6 +59,14 @@ quota and your sign-in yours. `npx sendreel setup` walks the steps and checks ea
 Optional: `npx sendreel login --add analytics`, `npx sendreel login --add comments`,
 and `npx sendreel install-agent` for the hourly queue (with `npm install -g sendreel`
 so the scheduled job keeps a steady path).
+
+TikTok drafts (optional, preview) need a TikTok developer app of your own, as YouTube
+needs a Google project: on <https://developers.tiktok.com/apps> make an app (its
+Sandbox is enough), add **Login Kit** with the Desktop redirect URI
+`http://127.0.0.1:*/callback/` and the **Content Posting API** with Upload, add your
+own TikTok account as a sandbox target user, then copy the Client key and Client
+secret onto two lines and run `pbpaste | npx sendreel tiktok-login`. sendreel asks
+TikTok only for `user.info.basic` and `video.upload`, never the scope that posts.
 
 ## Add it to your assistant
 
@@ -160,6 +170,8 @@ upload's `music`. `SENDREEL_DIR` moves the whole folder.
   duplicate upload, refusing a reply the channel already posted.
 - Keys live in your config folder, readable by you alone (0600 in a 0700 folder). No
   key, token or upload address is ever in a reply to the assistant or in the log.
+- TikTok: the sign-in never holds the scope that posts (`video.publish`), so a film
+  sent there can only be a draft in your inbox.
 - Quota: uploads have their own 100 a day; other writes cost 50 of 10,000 a day. The
   tools say what they cost.
 
@@ -167,7 +179,7 @@ upload's `music`. `SENDREEL_DIR` moves the whole folder.
 
 `npm test` drives the server the way an assistant does, over stdio, against a
 stand-in Google on loopback (consent page, tokens, resumable uploads with dropped
-connections, captions, analytics, comments), then removes each rule from a copy of
+connections, captions, analytics, comments) and stand-ins of Vimeo and TikTok, then removes each rule from a copy of
 the server and checks that the line naming that rule fails. No network, no account.
 
 ## Licence
