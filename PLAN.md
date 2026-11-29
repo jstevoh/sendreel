@@ -44,6 +44,14 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   set_thumbnail, vimeo_update, reply_comment). Anthropic's directory expects them. Checks:
   the `annotations` and `writeHints` lines, five mutants. A new tool (TikTok's) needs a row in
   that table and in those lines' lists.
+- **S-14 (2026-11-29): a security policy and issue forms.** `SECURITY.md` sends a
+  vulnerability to GitHub's private vulnerability reporting (turned on in the
+  repository's settings) and names what counts: a key reaching the assistant or the
+  log, keys readable by others, a non-private upload nobody asked for, any deletion.
+  `.github/ISSUE_TEMPLATE/`: no blank issues; a setup-help form that requires what
+  `npx sendreel setup` prints (the `leak` line already covers setup's output, as it runs
+  with the rest of the log) and warns against pasting the key folder; a bug form and an
+  idea form. repotest (j) holds both, and fails on a copy with either taken out.
 
 - **S-10 (2026-11-29): a typo is told, not served.** `npx sendreel stup`, `--help` and
   `--version` fell through to the MCP server, which sat waiting on standard input with no

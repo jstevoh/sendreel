@@ -42,6 +42,12 @@
  *       files that exist, and server.json's address is that tag's copy. Shown to
  *       catch a smaller PNG, a missing drawing, a packer that no longer copies
  *       the icon and a Codex path to nothing, each in a copy.
+ *   (j) the way in for someone who needs help: SECURITY.md sends a vulnerability to
+ *       GitHub's private reporting and names the promises it guards; the issue
+ *       forms turn off blank issues, send a security problem to private reporting,
+ *       and the setup form requires what `npx sendreel setup` prints and warns
+ *       against pasting the key folder. Shown to fail on a copy with the setup
+ *       form's required field, and SECURITY.md's private link, taken out.
  */
 import { spawnSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -241,6 +247,32 @@ const iconCaught = breaks.filter(([, brk, want]) => {
   return found.some((p) => want.test(p));
 });
 check(iconCaught.length === breaks.length, '(i) a smaller PNG, a missing drawing, a packer that skips the icon and a Codex path to nothing are each caught', `${iconCaught.length}/${breaks.length}: ${breaks.filter((b) => !iconCaught.includes(b)).map(([w]) => w).join(', ')}`);
+// (j) security policy and issue forms. A function of the folder, so a copy with a rule
+// taken out can show the check would fail.
+const ADVISORY = 'https://github.com/jstevoh/sendreel/security/advisories/new';
+export function helpDocs(root) {
+  const read = (...p) => { try { return fs.readFileSync(path.join(root, ...p), 'utf8'); } catch { return ''; } };
+  const sec = read('SECURITY.md'), cfg = read('.github', 'ISSUE_TEMPLATE', 'config.yml'), help = read('.github', 'ISSUE_TEMPLATE', 'setup-help.yml');
+  const setupField = help.slice(help.indexOf('id: setup'), help.indexOf('\n  - type:', help.indexOf('id: setup')) >>> 0);
+  const missing = [];
+  if (!sec.includes(ADVISORY)) missing.push('SECURITY.md: the private reporting link');
+  for (const promise of ['No key reaches the assistant or the log', 'Private first', 'Nothing deleted']) if (!sec.includes(promise)) missing.push(`SECURITY.md: "${promise}"`);
+  if (!/^blank_issues_enabled:\s*false\s*$/m.test(cfg) || !cfg.includes(ADVISORY)) missing.push('config.yml: no blank issues, security to private reporting');
+  if (!/npx sendreel setup/.test(setupField) || !/required:\s*true/.test(setupField)) missing.push('setup-help.yml: the required `npx sendreel setup` field');
+  if (!/Never paste `client_secret\.json`, `token\.json`/.test(help)) missing.push('setup-help.yml: the warning against pasting keys');
+  return missing;
+}
+const helpMissing = helpDocs(ROOT);
+check(helpMissing.length === 0, '(j) SECURITY.md sends vulnerabilities to private reporting; the issue forms ask for `npx sendreel setup` and warn against pasting keys', helpMissing.join('; '));
+const helpCopy = fs.mkdtempSync(path.join(os.tmpdir(), 'sendreel-help-'));
+for (const f of ['SECURITY.md', '.github']) fs.cpSync(path.join(ROOT, f), path.join(helpCopy, f), { recursive: true });
+const helpFile = path.join(helpCopy, '.github', 'ISSUE_TEMPLATE', 'setup-help.yml');
+fs.writeFileSync(helpFile, fs.readFileSync(helpFile, 'utf8').replace(/(id: setup[\s\S]*?)required: true/, '$1required: false'));
+const noReq = helpDocs(helpCopy);
+fs.writeFileSync(path.join(helpCopy, 'SECURITY.md'), fs.readFileSync(path.join(helpCopy, 'SECURITY.md'), 'utf8').replaceAll(ADVISORY, 'https://github.com/jstevoh/sendreel/issues'));
+const noLink = helpDocs(helpCopy).filter((m) => !noReq.includes(m));
+check(noReq.some((m) => m.startsWith('setup-help.yml')) && noLink.some((m) => m.startsWith('SECURITY.md')), '(j) a copy with the setup field made optional, then SECURITY.md pointed at public issues, fails each', JSON.stringify({ noReq, noLink }));
+fs.rmSync(helpCopy, { recursive: true, force: true });
 
 console.log(failures.length ? `\n${failures.length} FAILED.` : '\nAll repository checks pass.');
 process.exit(failures.length ? 1 : 0);
