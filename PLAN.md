@@ -61,8 +61,12 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   repotest (g) holds it and catches six broken copies. Shipped when the first release
   through it (0.1.3) shows in the registry: `curl -s
   'https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jstevoh/sendreel'`.
-- **S-9. Actions pinned to commit SHAs**, Dependabot for github-actions, and a
-  repotest rule that refuses an unpinned `uses:` (the next PR after S-8).
+- **S-9 (2026-11-29): actions pinned to commits.** Every `uses:` in the three
+  workflows is a full commit SHA with its release as a comment (checkout and
+  setup-node at v4.4.0, the same commits their `v4` tags named; cosign-installer
+  v4.1.2 already was); `.github/dependabot.yml` updates them weekly as one grouped PR,
+  which needs a merge like any other. repotest (h) refuses a tag, a branch, a short
+  SHA or a SHA without its release, shown on four planted lines.
 
 - **S-7. The checks' fixed waits.** The control copy failed `settingsKeys` on Node 20 in
   CI (three seconds was too short on a loaded two-core runner); the waits for a server

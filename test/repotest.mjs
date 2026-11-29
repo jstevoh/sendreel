@@ -29,6 +29,12 @@
  *       the release's last job (after npm has the version, with only the OIDC
  *       login), by GitHub's OIDC, with a pinned and verified mcp-publisher and no
  *       token; shown to catch six copies, each with one of those broken.
+ *   (h) every action a workflow uses is pinned to a full commit SHA with its
+ *       release as a comment (`owner/repo@<40 hex> # v1.2.3`), or is a workflow
+ *       of this repository (`./`): a tag or a branch can be moved by whoever
+ *       controls the action, and the release runs with id-token: write. Dependabot
+ *       keeps the pins current. Shown to catch a tag, a branch, a short SHA and
+ *       a SHA without its release, each at its file and line.
  */
 import { spawnSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -166,6 +172,28 @@ const regBroken = [
   ['a registry token', release, registry.replace('./mcp-publisher publish', './mcp-publisher publish --token "${{ secrets.MCP_TOKEN }}"')],
 ].filter(([what, rel, reg]) => registryRules(rel, reg).length === 0).map(([what]) => what);
 check(regBroken.length === 0, '(g) a copy with a tag trigger, no call, no registry job, no wait, secrets passed on or a registry token each fails', `passed: ${regBroken.join(', ')}`);
+
+// (h) every action pinned to a commit.
+const WF = path.join(ROOT, '.github', 'workflows');
+export function unpinned(text, file) {
+  const wrong = [];
+  text.split('\n').forEach((line, i) => {
+    const m = line.match(/^\s*-?\s*uses:\s*(\S+)(.*)$/);
+    if (!m || m[1].startsWith('./')) return;
+    if (!/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/.test(m[1]) || !/^\s+#\s*v\d+(\.\d+){0,2}\s*$/.test(m[2])) wrong.push(`${file}:${i + 1} ${m[1]}`);
+  });
+  return wrong;
+}
+const flows = fs.readdirSync(WF).filter((f) => /\.ya?ml$/.test(f));
+const loose = flows.flatMap((f) => unpinned(fs.readFileSync(path.join(WF, f), 'utf8'), f));
+const usesCount = flows.reduce((n, f) => n + (fs.readFileSync(path.join(WF, f), 'utf8').match(/^\s*-?\s*uses:/gm) ?? []).length, 0);
+check(flows.length >= 3 && usesCount >= 9 && loose.length === 0, `(h) all ${usesCount} actions in ${flows.length} workflows are pinned to a commit SHA with their release`, loose.join('; '));
+const dependabot = (() => { try { return fs.readFileSync(path.join(ROOT, '.github', 'dependabot.yml'), 'utf8'); } catch { return ''; } })();
+check(/package-ecosystem:\s*github-actions/.test(dependabot) && /directory:\s*\//.test(dependabot), '(h) Dependabot keeps the github-actions pins current');
+const pinPlants = ['      - uses: actions/checkout@v4', '      - uses: actions/setup-node@main', '      - uses: actions/checkout@11d5960 # v4.4.0', '      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262'];
+const sample = fs.readFileSync(path.join(WF, 'test.yml'), 'utf8');
+const pinCaught = pinPlants.filter((line) => { const t = `${sample}${line}\n`; return unpinned(t, 'test.yml').includes(`test.yml:${t.split('\n').length - 1} ${line.split('uses: ')[1].split(' ')[0]}`); });
+check(pinCaught.length === pinPlants.length, '(h) a tag, a branch, a short SHA and a SHA without its release, planted in test.yml, are each reported at their line', `${pinCaught.length}/${pinPlants.length}`);
 
 console.log(failures.length ? `\n${failures.length} FAILED.` : '\nAll repository checks pass.');
 process.exit(failures.length ? 1 : 0);
