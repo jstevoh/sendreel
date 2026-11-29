@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1 (2026-11-29)
+
+The first release made by this repository's release workflow: published to npm by
+trusted publishing with provenance, and the Claude Desktop extension (`sendreel.mcpb`)
+attached to the GitHub release. The server is the same as 0.1.0.
+
+- The checks give a server that must stop at start fifteen seconds instead of three:
+  on a two-core CI runner an unchanged copy took longer than three seconds to refuse
+  a bad settings file, so the control failed by load.
+
 ## 0.1.0 (2026-11-29)
 
 The first public release: YouTube.

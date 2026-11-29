@@ -15,10 +15,11 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
 
 ## Next, in order
 
-1. **S-1. Trusted publishing.** 0.1.0 was published once by hand (npm sets a trusted
-   publisher only on a package that exists). Set the trusted publisher on npmjs.com
-   (sendreel, GitHub Actions, jstevoh/sendreel, release.yml) and let the next release
-   publish by OIDC with provenance; then set the package to disallow tokens.
+1. **S-1. Trusted publishing.** 0.1.0 was published once by hand from the owner's Mac
+   (npm sets a trusted publisher only on a package that exists). The trusted publisher
+   (GitHub Actions, jstevoh/sendreel, release.yml, npm publish allowed) was saved
+   2026-11-29 and must see its first publish within two days or it expires: 0.1.1 is that
+   publish. Then set the package's publishing access to disallow tokens.
 2. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload
    access (about 2026-12-05). Then one real upload, read back with `vimeo_status`;
    anything the real API answers differently from the stand-in goes into
@@ -34,6 +35,10 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
 
 ## Open
 
+- **S-7. The checks' fixed waits.** The control copy failed `settingsKeys` on Node 20 in
+  CI (three seconds was too short on a loaded two-core runner); the waits for a server
+  that must stop are now fifteen seconds (0.1.1). The other fixed waits (44i-2b-4) are the
+  same kind of risk: they should wait on an exit, not a clock.
 - **44i-2a-2.** The Windows drain's output has nowhere to go (Task Scheduler takes no
   redirect without a shell); `upload_status` is the record there.
 - **44i-2b-3.** A film with several pieces credits one `{music}`; an album film needs a
