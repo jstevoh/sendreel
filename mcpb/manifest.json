@@ -27,6 +27,7 @@
     "creator-tools",
     "mcp"
   ],
+  "icon": "icon.png",
   "server": {
     "type": "node",
     "entry_point": "src/sendreel.js",

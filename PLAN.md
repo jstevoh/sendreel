@@ -30,6 +30,44 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   separate "disallow tokens" option, and says trusted publishers keep working under
   every choice). Check: `npm view sendreel@<version> _npmUser` names GitHub Actions.
 
+- **S-3 (2026-11-29): an icon.** `assets/icon.svg`, drawn for sendreel in the family of
+  the OmniBrains mark and reelreader's icon: a liquid reel split by a wavy seam into the
+  mark's two halves (rose to pink, violet to cyan), its windows rings, the seam and rings
+  cut through so it sits on any background, and its film meandering off the right half
+  as a stream to a whole arrow at the upper right. No platform's mark or play
+  button. Its 512-pixel PNG beside it. scripts/manifests.mjs names it in the Desktop
+  extension (`icon.png` at the bundle's root, which scripts/mcpb.mjs copies; the packer
+  now reports it at the recommended 512x512 where it said nothing before), Codex
+  (`composerIcon`, `logo`, `brandColor`) and server.json (GitHub's raw copy at the
+  release's tag, so it resolves from the next release on). README shows it. Check:
+  repotest (i), with four broken copies each caught. The Claude Code plugin and
+  Antigravity manifests have no icon field; the server's own `serverInfo.icons` (MCP
+  2025-11-25) is not sent yet (S-10).
+
+- **S-8 (2026-11-29): tool annotations.** Every tool carries a title and MCP's four hints
+  (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), set in one table in
+  `src/youtube/tools.js`, so a client lets reads through without a prompt and asks before the
+  calls that change what the channel shows or post in public (update_video, release_plan,
+  set_thumbnail, vimeo_update, reply_comment). Anthropic's directory expects them. Checks:
+  the `annotations` and `writeHints` lines, five mutants. A new tool (TikTok's) needs a row in
+  that table and in those lines' lists.
+- **S-14 (2026-11-29): a security policy and issue forms.** `SECURITY.md` sends a
+  vulnerability to GitHub's private vulnerability reporting (turned on in the
+  repository's settings) and names what counts: a key reaching the assistant or the
+  log, keys readable by others, a non-private upload nobody asked for, any deletion.
+  `.github/ISSUE_TEMPLATE/`: no blank issues; a setup-help form that requires what
+  `npx sendreel setup` prints (the `leak` line already covers setup's output, as it runs
+  with the rest of the log) and warns against pasting the key folder; a bug form and an
+  idea form. repotest (j) holds both, and fails on a copy with either taken out.
+
+- **S-10 (2026-11-29): a typo is told, not served.** `npx sendreel stup`, `--help` and
+  `--version` fell through to the MCP server, which sat waiting on standard input with no
+  word to the person at the terminal (found on main at 16b9588). Now only no command at
+  all starts the server; `--help` prints the command list and `--version` the version
+  (stdout, exit 0), and any other word exits 2 with the nearest command (two edits or
+  fewer) and the list on stderr. Checks `cliTypo`, `cliHelp`, `cliVersion`, each with a
+  mutant (and `cliTypoNear` for the suggestion).
+
 ## Next, in order
 
 1. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload
@@ -53,7 +91,9 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
      made by scripts/manifests.mjs, and `registry.yml`, run by hand, publishing by
      GitHub OIDC (repotest (g)). The registry takes an npm version only if its
      package.json carries the mcpName, so the first entry is the first release after
-     this: 0.1.2 (0.1.1 went out before the merge, without it). Then run `registry` after every release.
+     this: 0.1.2 (0.1.1 went out before the merge, without it). From 0.1.3 on the
+     `release` workflow runs `registry` as its last job (S-8), so nobody runs it by hand
+     after a release; a hand run is only for retrying a listing that failed.
    - S-2b: the community lists and Anthropic's directories (the owner said yes to all,
      2026-11-29). Glama already indexes the repository; README carries its badge, which
      punkpeye/awesome-mcp-servers requires before it merges an entry. Anthropic's plugin
@@ -61,8 +101,6 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
      server, files outside its allowed list (CLAUDE.md) and package.json fields such as
      mcpName from any organization that is not Verified. Listing there needs either a
      Verified organization or a plugin folder of its own with a remote server.
-4. **S-3. An icon** for the plugins and the Desktop extension (the validators warn
-   without one).
 
 ## Open
 
@@ -72,6 +110,19 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   public.
 - **44i-2h-3.** A TikTok sign-in lasts 180 days from `tiktok-login`; `setup` says when
   it fails but not that the end is near.
+- **S-8 (2026-11-29): the release lists itself.** `release.yml`'s last job calls
+  `registry.yml` (now `workflow_call` as well as by hand) after the release job, with
+  only `contents: read` and `id-token: write`; the mcpName check asks npm up to ten
+  times, fifteen seconds apart, because npm's read side lags a fresh publish.
+  repotest (g) holds it and catches six broken copies. Shipped when the first release
+  through it (0.1.3) shows in the registry: `curl -s
+  'https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jstevoh/sendreel'`.
+- **S-9 (2026-11-29): actions pinned to commits.** Every `uses:` in the three
+  workflows is a full commit SHA with its release as a comment (checkout and
+  setup-node at v4.4.0, the same commits their `v4` tags named; cosign-installer
+  v4.1.2 already was); `.github/dependabot.yml` updates them weekly as one grouped PR,
+  which needs a merge like any other. repotest (h) refuses a tag, a branch, a short
+  SHA or a SHA without its release, shown on four planted lines.
 
 - **S-7. The checks' fixed waits.** The control copy failed `settingsKeys` on Node 20 in
   CI (three seconds was too short on a loaded two-core runner); the waits for a server
@@ -104,6 +155,11 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
 - **S-6. The old label on the owner's Mac.** A Mac that installed the drain from the
   ChromaGlass copy has `art.chromaglass.youtube-drain`; `uninstall-agent` from that copy,
   then `install-agent` from the package.
+
+- **S-10. The server's own icon.** MCP 2025-11-25 lets `initialize` answer with
+  `serverInfo.icons`; clients that show it would then show sendreel's icon in any
+  client, not only in the channels that carry a manifest. Needs an https address or a
+  data URI and a scenario line.
 
 ## Tried and failed
 

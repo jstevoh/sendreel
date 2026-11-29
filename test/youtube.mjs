@@ -57,6 +57,10 @@ import { TIKTOK_MUTANTS, tiktokRoutes, tiktokScenario } from './youtubeTikTok.mj
 
 const ROOT = resolve(import.meta.dirname, '..');
 const MUTANT_ROOT = mkdtempSync(join(tmpdir(), 'sendreel-mutants-'));
+/* The package's own package.json one folder above every copy, where the server reads its version
+   (`../package.json` from src/), so a copy reports the version the original does: without it the
+   control copy said "unpackaged" and failed `cliVersion` on a server that changed nothing. */
+cpSync(join(ROOT, 'package.json'), join(MUTANT_ROOT, 'package.json'));
 const SERVER = resolve(import.meta.dirname, '../src/sendreel.js');
 // The server's own modules (44i-2a), named as a path so the reach trace counts them as read here.
 const MODULES = resolve(import.meta.dirname, '../src/youtube');
@@ -283,10 +287,10 @@ function standIn(gport) {
 
 function start(server, env, args = []) {
   const child = spawn(process.execPath, [server, ...args], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
-  const out = { all: '', stderr: '', pending: new Map(), notifications: [], next: 1 };
+  const out = { all: '', stderr: '', stdout: '', pending: new Map(), notifications: [], next: 1 };
   child.stderr.on('data', (d) => { out.stderr += d; out.all += d; });
   createInterface({ input: child.stdout }).on('line', (line) => {
-    out.all += `${line}\n`;
+    out.all += `${line}\n`; out.stdout += `${line}\n`;
     let m; try { m = JSON.parse(line); } catch { return; }
     if (m.method && m.id === undefined) out.notifications.push(m);
     out.pending.get(m.id)?.(m); out.pending.delete(m.id);
@@ -378,6 +382,18 @@ async function scenario(server, gport) {
     const list = await a.rpc('tools/list', {});
     const names = (list.result?.tools ?? []).map((t) => t.name);
     line('protocol', `it speaks MCP: initialize with a guide, and its thirty tools listed (${names.join(', ')})`, init.result?.serverInfo?.name === 'sendreel' && /PRIVATE/.test(init.result?.instructions ?? '') && names.length === 30 && ['vimeo_account', 'vimeo_upload', 'vimeo_status', 'vimeo_update', 'vimeo_showcases', 'vimeo_create_showcase', 'vimeo_add_to_showcase'].every((x) => names.includes(x)) && names.includes('analytics') && names.includes('comments') && names.includes('reply_comment') && names.includes('queue_folder') && names.includes('add_captions') && names.includes('list_captions'));
+    /* The tool annotations (youtube/tools.js says why): every tool carries a title and all four
+       hints, and the hints say what it does. The lists here are the spec: a read changes nothing,
+       and the calls that change what the channel already shows, or speak in public under the
+       owner's name, are destructive, so a client asks the owner before them. */
+    const tools = list.result?.tools ?? [];
+    const HINT_KEYS = ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'];
+    const unhinted = tools.filter((t) => !(typeof t.annotations?.title === 'string' && t.annotations.title) || !HINT_KEYS.every((k) => typeof t.annotations?.[k] === 'boolean')).map((t) => t.name);
+    line('annotations', `every tool carries a title and the four MCP hints${unhinted.length ? ` (missing: ${unhinted.join(', ')})` : ''}`, tools.length === 30 && unhinted.length === 0);
+    const READS = ['analytics', 'channel', 'list_videos', 'upload_status', 'list_captions', 'list_playlists', 'comments', 'vimeo_account', 'vimeo_status', 'vimeo_showcases', 'tiktok_account', 'tiktok_status'];
+    const DESTRUCTIVE = ['update_video', 'release_plan', 'set_thumbnail', 'reply_comment', 'vimeo_update'];
+    const wrongHint = tools.filter((t) => (t.annotations?.readOnlyHint === true) !== READS.includes(t.name) || (t.annotations?.destructiveHint === true) !== DESTRUCTIVE.includes(t.name)).map((t) => t.name);
+    line('writeHints', `reads say read-only, and the calls that change what the channel shows or post in public say destructive${wrongHint.length ? ` (wrong: ${wrongHint.join(', ')})` : ''}`, tools.length === 30 && wrongHint.length === 0);
     const before = g.refreshes;
     const ch = await a.tool('channel');
     line('refresh', 'an access key Google refuses is refreshed once and the call goes through', !ch.error && ch.v.title === 'Stand-in Channel' && g.refreshes === before + 1 && g.rejected401 >= 1, ch.text.slice(0, 160));
@@ -649,6 +665,34 @@ async function scenario(server, gport) {
       setupEmpty.code === 1 && /TODO {2}Google client file/.test(setupEmpty.text) && setupEmpty.text.includes('youtube.googleapis.com') && !/TODO/.test(setupFull.text) && setupFull.code === 0 && /ok {4}YouTube channel: /.test(setupFull.text),
       `empty ${setupEmpty.code}, full ${setupFull.code}: ${setupFull.text.split('\n').filter((l) => /TODO|channel/.test(l)).join(' | ').slice(0, 200)}`);
 
+    // The command line (found on main at 16b9588): a word that is not a command, --help and --version
+    // used to start the server, which then sat waiting on standard input. Now each exits at once: the
+    // typo with 2, the near command and the list on stderr; --help with the list and --version with
+    // the version on stdout, 0. Standard input stays open here, so a server that starts never exits.
+    const cliRun = async (args) => {
+      const p = start(server, env, args);
+      const code = await Promise.race([p.exited, sleep(EXIT_WAIT_MS).then(() => 'running')]);
+      if (code === 'running') await p.kill();
+      /* 'exit' can come before the last of the child's output has been read: on a loaded runner
+         (Node 22, CI on this PR) the control copy's --version was read empty that way. So the
+         lines are taken only once both pipes have ended (each given two seconds). */
+      const ended = (st) => (st.readableEnded ? Promise.resolve() : new Promise((r) => st.once('end', r)));
+      await Promise.race([Promise.all([ended(p.child.stdout), ended(p.child.stderr)]), sleep(2000)]);
+      return { code, err: p.out.stderr, out: p.out.stdout };
+    };
+    const [cliTypo, cliHelp, cliVersion] = await Promise.all([cliRun(['stup']), cliRun(['--help']), cliRun(['--version'])]);
+    const words = ['setup', 'login', 'whoami', 'logout', 'vimeo-login', 'vimeo-logout', 'tiktok-login', 'tiktok-logout', 'drain', 'install-agent', 'uninstall-agent', 'manifest'];
+    const pkgVersion = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')).version;
+    line('cliTypo', 'a word that is not a command exits 2 at once, naming the near command and listing them all, and never starts the server',
+      cliTypo.code === 2 && /"stup" is not a command\. Did you mean setup\?/.test(cliTypo.err) && words.every((w) => cliTypo.err.includes(`npx sendreel ${w}`)) && !/ready; keys in/.test(cliTypo.err),
+      `exit ${cliTypo.code}: ${cliTypo.err.split('\n')[0].slice(0, 120)}`);
+    line('cliHelp', '--help prints every command on stdout and exits 0',
+      cliHelp.code === 0 && words.every((w) => cliHelp.out.includes(`npx sendreel ${w}`)) && cliHelp.err === '',
+      `exit ${cliHelp.code}`);
+    line('cliVersion', '--version prints the package version on stdout and exits 0',
+      cliVersion.code === 0 && cliVersion.out.trim() === pkgVersion && cliVersion.err === '',
+      `exit ${cliVersion.code}: ${JSON.stringify(cliVersion.out.trim().slice(0, 40))}`);
+
     // settings.json with a key this version does not know stops the server at start, naming it.
     const badConf = join(dir, 'bad-conf');
     mkdirSync(badConf, { recursive: true, mode: 0o700 });
@@ -834,6 +878,11 @@ async function scenario(server, gport) {
 // ── The mutants: each rule taken out of a copy of the server ───────────
 
 const MUTANTS = [
+  { rule: 'annotations', in: 'youtube/tools.js', find: ', annotations: { title: HINTS[t.name]?.[0], ...HINTS[t.name]?.[1] }', replace: '' },
+  { rule: 'annotations', in: 'youtube/tools.js', find: "  vimeo_add_to_showcase: ['Add to a Vimeo showcase', RESUMES],\n", replace: '', as: 'oneUnhinted' },
+  { rule: 'writeHints', in: 'youtube/tools.js', find: "reply_comment: ['Reply to a comment (public)', PUBLIC_WORDS]", replace: "reply_comment: ['Reply to a comment (public)', ADD]", as: 'replyHint' },
+  { rule: 'writeHints', in: 'youtube/tools.js', find: "update_video: [\"Change a video's details\", CHANGE]", replace: "update_video: [\"Change a video's details\", RESUMES]", as: 'updateHint' },
+  { rule: 'writeHints', in: 'youtube/tools.js', find: "  channel: ['Channel', READ],", replace: "  channel: ['Channel', LOCAL],", as: 'readHint' },
   { rule: 'loopback', find: "if (u.protocol !== 'http:' || u.hostname !== '127.0.0.1') throw", replace: 'if (false) throw' },
   { rule: 'state', find: "if (q.get('state') !== state)", replace: 'if (false)' },
   { rule: 'pkce', find: 'grant_type: \'authorization_code\', code_verifier: verifier', replace: 'grant_type: \'authorization_code\'' },
@@ -868,6 +917,10 @@ const MUTANTS = [
   { rule: 'releasePlan', find: 'const ZONE = SETTINGS.timeZone;', replace: 'const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;', as: 'settingsZone' },
   { rule: 'agentLinux', find: "const dryScheduler = () => env('NO_SCHEDULER') === '1' || env('NO_LAUNCHCTL') === '1';", replace: 'const dryScheduler = () => false;' },
   { rule: 'setup', find: 'process.exit(r.ok ? 0 : 1);', replace: 'process.exit(0);' },
+  { rule: 'cliTypo', find: '} else if (command !== undefined) {', replace: '} else if (false) {' },
+  { rule: 'cliTypo', find: "return best && best[1] <= 2 ? best[0] : null;", replace: 'return null;', as: 'cliTypoNear' },
+  { rule: 'cliHelp', find: "} else if (command === '--help' || command === '-h' || command === 'help') {", replace: '} else if (false) {' },
+  { rule: 'cliVersion', find: "if (command === '--version' || command === '-v' || command === 'version') {", replace: 'if (false) {' },
   { rule: 'settingsKeys', find: 'try { SETTINGS = readSettings(DIR); } catch (e) { log(e.message); process.exit(2); }', replace: "try { SETTINGS = readSettings(DIR); } catch (e) { SETTINGS = { timeZone: 'UTC', categoryId: '22' }; }" },
   { rule: 'manifestViews', in: 'youtube/manifest.js', find: '...(v?.statistics ? { views: Number(v.statistics.viewCount ?? 0), likes: Number(v.statistics.likeCount ?? 0) } : {}),', replace: '' },
   // The words around a video (44i-2b): the server's wiring, then the rules in youtube/describe.js and youtube/captions.js.
@@ -1013,7 +1066,7 @@ if (MUTANTS_ON) {
   }));
   const control = results.shift();
   const controlFailed = control.lines.filter((l) => !l.ok);
-  say(!control.why && control.lines.length > 0 && controlFailed.length === 0, `an unchanged copy, run beside the mutants, fails no line${controlFailed.length ? `: ${controlFailed.map((l) => l.name.slice(0, 60)).join(' | ')}` : ''}`);
+  say(!control.why && control.lines.length > 0 && controlFailed.length === 0, `an unchanged copy, run beside the mutants, fails no line${controlFailed.length ? `: ${controlFailed.map((l) => `${l.name.slice(0, 60)} [${l.detail}]`).join(' | ')}` : ''}`);
   for (const { m, why, lines } of results) {
     if (why) { say(false, `mutant without ${m.rule}: ${why}`); continue; }
     const crashed = lines.find((l) => l.rule === 'crash' && !l.ok);

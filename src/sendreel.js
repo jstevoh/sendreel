@@ -66,6 +66,7 @@
  *   npx sendreel install-agent     install the hourly drain (LaunchAgent, systemd timer or Task Scheduler)
  *   npx sendreel uninstall-agent   remove it
  *   npx sendreel manifest [--sync] [--md <file>]  show or export the channel manifest
+ *   npx sendreel --help            the command list (--version: the version)
  *   npx sendreel                   the MCP server (what the assistant runs)
  */
 import { execFileSync, spawn } from 'node:child_process';
@@ -1261,8 +1262,59 @@ async function onRequest(m) {
   }
 }
 
+/* The command line's words, the one list `--help` prints and a typo is matched against. Before this
+   list (found on main at 16b9588, 2026-11-29) a word the switch below did not know fell through to
+   the last branch, the MCP server, so `npx sendreel stup`, `--help` and `--version` all sat silent
+   waiting for JSON on standard input, and the person at the terminal had no sign that the word was
+   wrong or what the right one was. Now only no word at all is the server (what every client runs:
+   `npx -y sendreel@<version>` and the Desktop extension pass none), and any other word that is not
+   here prints the list and exits 2, so a mistyped command fails at once, out loud. */
+const COMMANDS = [
+  ['setup', 'which setup step is done, and the fix for the first that is not'],
+  ['login [--add analytics|comments]', 'sign in once (opens the browser); --add asks for an opt-in scope too'],
+  ['whoami', 'which channel the saved sign-in is'],
+  ['logout', 'revoke the sign-in and forget it'],
+  ['vimeo-login', 'keep a Vimeo token read from standard input: pbpaste | npx sendreel vimeo-login'],
+  ['vimeo-logout', 'revoke the Vimeo token and forget it'],
+  ['tiktok-login', "keep a TikTok app's key and secret, then sign in: pbpaste | npx sendreel tiktok-login"],
+  ['tiktok-logout', 'disconnect the TikTok sign-in and forget it'],
+  ['drain', 'upload queued jobs whose wait has passed'],
+  ['install-agent', 'install the hourly drain (LaunchAgent, systemd timer or Task Scheduler)'],
+  ['uninstall-agent', 'remove it'],
+  ['manifest [--sync] [--md <file>]', 'show or export the channel manifest'],
+  ['--help', 'this list'],
+  ['--version', 'the version'],
+  ['', 'with no command: the MCP server (what the assistant runs)'],
+];
+const usage = () => {
+  const w = Math.max(...COMMANDS.map(([c]) => c.length));
+  return `sendreel ${VERSION}\n\n${COMMANDS.map(([c, what]) => `  npx sendreel ${c.padEnd(w)}  ${what}`).join('\n')}
+`;
+};
+/* The nearest command word to a typo, by edit distance, offered only when it is close (two edits or
+   fewer), so `stup` is told `setup` and a word that is nothing like any command is told nothing. */
+const nearest = (word) => {
+  const dist = (a, b) => {
+    let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[b.length];
+  };
+  const best = COMMANDS.map(([c]) => c.split(' ')[0]).filter(Boolean).map((c) => [c, dist(word, c)]).sort((x, y) => x[1] - y[1])[0];
+  return best && best[1] <= 2 ? best[0] : null;
+};
+
 const command = process.argv[2];
-if (command === 'setup') {
+if (command === '--version' || command === '-v' || command === 'version') {
+  process.stdout.write(`${VERSION}\n`);
+  process.exit(0);
+} else if (command === '--help' || command === '-h' || command === 'help') {
+  process.stdout.write(usage());
+  process.exit(0);
+} else if (command === 'setup') {
   const r = await runSetup({
     dir: DIR, secretFile: SECRET_FILE, tokenFile: TOKEN_FILE, script: realpathSync(fileURLToPath(import.meta.url)), platform: PLATFORM, settings: SETTINGS,
     client, loadToken, accessToken, channel, vimeo: () => V.setupLine(), tiktok: () => T.setupLine(),
@@ -1317,6 +1369,11 @@ if (command === 'setup') {
     }
     process.exit(process.exitCode ?? 0); // a login whose opt-in was unticked has set 1 (44i-2d)
   } catch (e) { log(e instanceof Setup ? e.message : `failed: ${e?.message ?? e}`); process.exit(1); }
+} else if (command !== undefined) {
+  // Not a command (the list above says why this is not the server): name the word, offer the near one, list them all.
+  const near = nearest(command);
+  process.stderr.write(`sendreel: ${JSON.stringify(command)} is not a command.${near ? ` Did you mean ${near}?` : ''}\n\n${usage()}`);
+  process.exit(2);
 } else {
   const lines = createInterface({ input: process.stdin });
   lines.on('line', (line) => {

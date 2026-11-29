@@ -1,3 +1,5 @@
+<img src="assets/icon.svg" alt="" width="96" height="96" align="right">
+
 # sendreel
 
 [![sendreel MCP server](https://glama.ai/mcp/servers/jstevoh/sendreel/badges/score.svg)](https://glama.ai/mcp/servers/jstevoh/sendreel)

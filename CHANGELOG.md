@@ -9,6 +9,9 @@
   `user.info.basic` and `video.upload`, never the scope that posts. Each person makes
   a TikTok developer app of their own (its sandbox is enough). Built and tested
   against a stand-in of TikTok's API, not yet run against a live account.
+- Every tool carries MCP tool annotations: a title, and whether it only reads, can change
+  what the channel already shows, is safe to ask twice, and reaches past this computer.
+  Clients use them to let reads through and ask before public changes.
 
 ## 0.1.2 (2026-11-29)
 

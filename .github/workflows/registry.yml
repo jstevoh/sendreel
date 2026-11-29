@@ -1,17 +1,23 @@
 # The MCP registry (registry.modelcontextprotocol.io): publishes server.json, the
-# entry that lets any MCP client find sendreel by name. Started by hand (Actions ->
-# registry -> Run workflow, on main), never by a tag, because a listing is public and
-# the owner says when it goes up; after the first one, run it after each release.
+# entry that lets any MCP client find sendreel by name. The release runs it as its
+# last job (release.yml `registry:`, `uses: ./.github/workflows/registry.yml`), after
+# npm has the version, so nobody has to remember it: the owner said each release goes
+# into the registry (2026-11-29). It can still be started by hand (Actions -> registry
+# -> Run workflow, on main), to retry a listing that failed; never by a tag or a
+# schedule of its own, because a listing is public and only a release says when.
 #
 # The registry proves the io.github.jstevoh namespace by GitHub's OIDC from this
 # repository's workflow, so there is no registry token anywhere (test/repotest.mjs (g)
 # fails if one comes in). It takes an npm version only if that version's package.json
 # carries server.json's name as `mcpName`, so the first step asks npm before the
-# registry is touched, and names the fix. mcp-publisher is pinned to one release and
+# registry is touched, and names the fix. Right after `npm publish` npm's read side can
+# lag by some seconds, so it asks up to ten times, fifteen seconds apart, before it
+# fails: it waits on npm's answer, never on a clock alone. mcp-publisher is pinned to one release and
 # its Sigstore bundle verified before it runs, as the registry's own guide does it.
 name: registry
 on:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
   id-token: write
@@ -21,8 +27,8 @@ jobs:
     env:
       MCP_PUBLISHER_VERSION: v1.8.1
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: server.json is current, and its npm version carries its name
@@ -30,7 +36,11 @@ jobs:
           node scripts/manifests.mjs --check
           V="$(node -p "require('./server.json').version")"
           NAME="$(node -p "require('./server.json').name")"
-          HAS="$(npm view "sendreel@$V" mcpName 2>/dev/null || true)"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            HAS="$(npm view "sendreel@$V" mcpName 2>/dev/null || true)"
+            if [ "$HAS" = "$NAME" ]; then break; fi
+            if [ "$i" != 10 ]; then echo "npm shows mcpName '$HAS' for sendreel@$V; asking again in 15 seconds"; sleep 15; fi
+          done
           if [ "$HAS" != "$NAME" ]; then echo "::error::sendreel@$V on npm carries mcpName '$HAS', not '$NAME': release a version with it first"; exit 1; fi
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
       - name: mcp-publisher, verified
