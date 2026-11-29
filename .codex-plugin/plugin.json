@@ -37,6 +37,9 @@
       "Which of my videos were watched longest this month?",
       "Show me the comments nobody has answered yet"
     ],
-    "websiteURL": "https://omnibrains.org"
+    "websiteURL": "https://omnibrains.org",
+    "brandColor": "#a78bfa",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
   }
 }
