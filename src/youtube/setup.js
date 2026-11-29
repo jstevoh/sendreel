@@ -39,7 +39,7 @@ function apiFix(e) {
 }
 
 /**
- * deps: { dir, secretFile, tokenFile, script, platform, settings, client, loadToken, accessToken, channel, agentFiles, vimeo (44i-2g: a function giving its setup line) }
+ * deps: { dir, secretFile, tokenFile, script, platform, settings, client, loadToken, accessToken, channel, agentFiles, vimeo (44i-2g: a function giving its setup line), tiktok (44i-2h: the same) }
  * Returns { ok, lines } and never throws: a broken step is a line, not a stack.
  */
 export async function runSetup(deps) {
@@ -93,6 +93,8 @@ export async function runSetup(deps) {
 
   // Vimeo (44i-2g): optional, its own token; a saved token Vimeo refuses is the one TODO it can be.
   if (deps.vimeo) lines.push(await deps.vimeo().catch((e) => ({ ok: false, what: 'Vimeo', fix: e.message })));
+  // TikTok drafts (44i-2h): optional too, its own app and sign-in.
+  if (deps.tiktok) lines.push(await deps.tiktok().catch((e) => ({ ok: false, what: 'TikTok drafts', fix: e.message })));
 
   const files = deps.agentFiles();
   if (files === null) lines.push({ ok: true, what: 'Hourly upload queue', detail: `no scheduler known on ${deps.platform}: run "${run} drain" hourly yourself if you queue uploads` });

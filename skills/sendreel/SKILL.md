@@ -75,4 +75,10 @@ for that, a global install (`npm install -g sendreel`) keeps a steady path.
 
 Vimeo tools (`vimeo_*`) are a preview in 0.1: built and tested against a stand-in of
 Vimeo's API, not yet run against a live account. Say so if the person uses them.
-TikTok drafts are planned, not built.
+TikTok drafts (`tiktok_*`) are a preview too, built and tested against a stand-in of
+TikTok's API. `tiktok_upload` sends a film to the person's TikTok inbox as a draft and
+posts nothing: tell them to open the inbox notification in the TikTok app to finish and
+post it, and `tiktok_status` with the job says when it has arrived. TikTok holds at most
+five waiting drafts a day, so send only the films they asked for on TikTok. The setup
+is `pbpaste | npx sendreel tiktok-login` with their own TikTok developer app's key and
+secret (README, Set up).

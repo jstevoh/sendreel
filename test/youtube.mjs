@@ -53,6 +53,7 @@ import { shortsScenario } from './youtubeShorts.mjs';
 import { ANALYTICS_MUTANTS, analyticsRoutes, analyticsScenario } from './youtubeAnalytics.mjs';
 import { COMMENTS_MUTANTS, commentRoutes, commentsScenario } from './youtubeComments.mjs';
 import { VIMEO_MUTANTS, vimeoRoutes, vimeoScenario } from './youtubeVimeo.mjs';
+import { TIKTOK_MUTANTS, tiktokRoutes, tiktokScenario } from './youtubeTikTok.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const MUTANT_ROOT = mkdtempSync(join(tmpdir(), 'sendreel-mutants-'));
@@ -190,6 +191,8 @@ function standIn(gport) {
       }
       // Vimeo (44i-2g) has its own tokens and its own answers (scripts/youtubeVimeo.mjs).
       if (p.startsWith('/vimeo/')) return await vimeoRoutes(g, req, res, p.slice('/vimeo'.length), q, { body });
+      // TikTok drafts (44i-2h): its consent page, tokens, inbox upload and upload URL (test/youtubeTikTok.mjs).
+      if (p.startsWith('/tiktok/')) return await tiktokRoutes(g, req, res, p.slice('/tiktok'.length), q, { body });
       if (!authed(req)) { g.rejected401++; await body(req); return err(res, 401, 'authError', 'Invalid Credentials'); }
       if (await captionRoutes(g, req, res, p, q, { json, err, body })) return;
       if (analyticsRoutes(g, req, res, p, q, { json, err })) return;
@@ -374,7 +377,7 @@ async function scenario(server, gport) {
     const init = await a.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } });
     const list = await a.rpc('tools/list', {});
     const names = (list.result?.tools ?? []).map((t) => t.name);
-    line('protocol', `it speaks MCP: initialize with a guide, and its twenty-seven tools listed (${names.join(', ')})`, init.result?.serverInfo?.name === 'sendreel' && /PRIVATE/.test(init.result?.instructions ?? '') && names.length === 27 && ['vimeo_account', 'vimeo_upload', 'vimeo_status', 'vimeo_update', 'vimeo_showcases', 'vimeo_create_showcase', 'vimeo_add_to_showcase'].every((x) => names.includes(x)) && names.includes('analytics') && names.includes('comments') && names.includes('reply_comment') && names.includes('queue_folder') && names.includes('add_captions') && names.includes('list_captions'));
+    line('protocol', `it speaks MCP: initialize with a guide, and its thirty tools listed (${names.join(', ')})`, init.result?.serverInfo?.name === 'sendreel' && /PRIVATE/.test(init.result?.instructions ?? '') && names.length === 30 && ['vimeo_account', 'vimeo_upload', 'vimeo_status', 'vimeo_update', 'vimeo_showcases', 'vimeo_create_showcase', 'vimeo_add_to_showcase'].every((x) => names.includes(x)) && names.includes('analytics') && names.includes('comments') && names.includes('reply_comment') && names.includes('queue_folder') && names.includes('add_captions') && names.includes('list_captions'));
     const before = g.refreshes;
     const ch = await a.tool('channel');
     line('refresh', 'an access key Google refuses is refreshed once and the call goes through', !ch.error && ch.v.title === 'Stand-in Channel' && g.refreshes === before + 1 && g.rejected401 >= 1, ch.text.slice(0, 160));
@@ -804,6 +807,9 @@ async function scenario(server, gport) {
     // (q) Vimeo (44i-2g): a token from standard input, tus uploads that resume, showcases (scripts/youtubeVimeo.mjs)
     await vimeoScenario({ server, start, env, dir, g, line, logs, gport });
 
+    // (r) TikTok drafts (44i-2h): its own app and sign-in, chunked inbox uploads that resume, never a post (test/youtubeTikTok.mjs)
+    await tiktokScenario({ server, start, env, dir, g, line, logs, gport });
+
     // (i) nothing secret in any reply, the log, the manifest, uploads.json or the plist
     const manifestRaw = readText(join(conf, 'manifest.json'));
     const uploadsRaw = readText(join(conf, 'uploads.json'));
@@ -945,6 +951,7 @@ const MUTANTS = [
   ...ANALYTICS_MUTANTS,
   ...COMMENTS_MUTANTS,
   ...VIMEO_MUTANTS,
+  ...TIKTOK_MUTANTS,
 ];
 
 function mutant(m) {

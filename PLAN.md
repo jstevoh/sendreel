@@ -13,6 +13,14 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   `src/sendreel.js`, the drain's label `org.omnibrains.sendreel-drain` (44i-2a-1), the
   checks under `test/`, and the channel files made by `scripts/manifests.mjs`.
 
+- **44i-2h (2026-11-29): TikTok drafts, a preview.** `src/youtube/tiktok.js`: Login Kit
+  for Desktop (PKCE with TikTok's hex challenge, a loopback redirect, refresh tokens
+  that rotate), the inbox upload in TikTok's chunks with a 416 read back to resume, post
+  status, three tools and `tiktok-login`/`tiktok-logout`. The guard is the scope: the
+  sign-in never asks for `video.publish`, and the check holds that the consent page is
+  asked for nothing more and no direct-post request is ever sent. Read against TikTok
+  for Developers' pages in a browser; 31 scenario lines, 26 mutants.
+
 ## Next, in order
 
 1. **S-1. Trusted publishing.** 0.1.0 was published once by hand from the owner's Mac
@@ -24,9 +32,16 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
    access (about 2026-12-05). Then one real upload, read back with `vimeo_status`;
    anything the real API answers differently from the stand-in goes into
    `test/youtubeVimeo.mjs` first. Then 0.2.0 drops "preview".
-3. **44i-2h. TikTok drafts.** The Content Posting API's upload mode lands a clip in
-   the TikTok inbox to finish on the phone (public posting waits on TikTok's audit of
-   an app; each user makes their own developer app once).
+3. **44i-2h-1. TikTok drafts out of preview.** The owner's TikTok developer app
+   (Sandbox: Login Kit with the Desktop redirect `http://127.0.0.1:*/callback/`, the
+   Content Posting API with Upload, the owner's account as a target user), then
+   `tiktok-login` on the Mac and one real draft read back with `tiktok_status`.
+   Three things the pages leave open and the stand-in guesses, to be checked on that
+   run and fixed in `test/youtubeTikTok.mjs` first if TikTok differs: whether "5 MB"
+   and "64 MB" are MiB or millions (the code stays inside both readings); whether the
+   N in an answer's `Content-Range: bytes 0-N/total` is the last byte held (read so
+   here) or the count; and what a dropped connection leaves of a piece (here: all of
+   it or none). Then a release drops "preview".
 4. **S-2. Listings.** The MCP registry (registry.modelcontextprotocol.io, `server.json`
    with the npm package), Anthropic's plugin directory, and community lists. Drafts
    first; posting needs the owner's OK.
@@ -34,6 +49,13 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
    without one).
 
 ## Open
+
+- **44i-2h-2.** A TikTok draft carries no caption (the inbox upload takes none; the
+  person types it in the app). Direct posting (`video.publish`) is left out on purpose:
+  it needs TikTok's audit, and drafts keep the person's last look before anything is
+  public.
+- **44i-2h-3.** A TikTok sign-in lasts 180 days from `tiktok-login`; `setup` says when
+  it fails but not that the end is near.
 
 - **S-7. The checks' fixed waits.** The control copy failed `settingsKeys` on Node 20 in
   CI (three seconds was too short on a loaded two-core runner); the waits for a server
@@ -65,6 +87,10 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   then `install-agent` from the package.
 
 ## Tried and failed
+
+- Fetching developers.tiktok.com from a cloud session: the egress proxy refuses the
+  host, and the pages draw themselves with script anyway. Read them in a browser on the
+  owner's Mac instead (2026-11-29).
 
 - Fetching developer.vimeo.com's pages: an empty JavaScript shell. Vimeo's OpenAPI file
   (raw.githubusercontent.com/vimeo/openapi/master/api.yaml) and `npm pack @vimeo/vimeo`
