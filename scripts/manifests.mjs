@@ -33,7 +33,7 @@ export const REGISTRY_DESCRIPTION = 'Your YouTube channel from your assistant: p
 // because the packer accepts only a plain relative path), and the MCP registry only by
 // an https address: GitHub's raw copy at this release's tag, so a listing never shows an
 // icon newer or older than the version it names. The Claude Code plugin and Antigravity
-// files have no icon field to fill. test/repotest.mjs (h) holds every one of these.
+// files have no icon field to fill. test/repotest.mjs (i) holds every one of these.
 export const ICON = 'assets/icon.png';
 export const BUNDLE_ICON = 'icon.png';
 export const iconUrl = (v) => `https://raw.githubusercontent.com/jstevoh/sendreel/v${v}/${ICON}`;
