@@ -45,6 +45,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CLI_WAIT_MS } from './ports.mjs';
 
 const FS = 'https://www.googleapis.com/auth/youtube.force-ssl';
 const YT = 'https://www.googleapis.com/auth/youtube';
@@ -191,7 +192,7 @@ export async function commentsScenario({ server, start, env, conf, dir, g, line,
     return s;
   };
   const end = async (s) => { s.child.stdin.end(); await Promise.race([s.exited, sleep(3000)]); };
-  const setupLine = async () => { const su = start(server, cenv, ['setup']); logs.push(su.out); await Promise.race([su.exited, sleep(8000)]); return /^.*Comments: .*$/m.exec(su.out.all)?.[0] ?? ''; };
+  const setupLine = async () => { const su = start(server, cenv, ['setup']); logs.push(su.out); await Promise.race([su.exited, sleep(CLI_WAIT_MS)]); return /^.*Comments: .*$/m.exec(su.out.all)?.[0] ?? ''; };
   const loginWith = async (args) => {
     const lg = start(server, cenv, ['login', ...args]);
     logs.push(lg.out);

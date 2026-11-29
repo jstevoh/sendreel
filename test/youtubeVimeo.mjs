@@ -37,6 +37,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { CLI_WAIT_MS } from './ports.mjs';
 /* The same wait test/youtube.mjs gives a server that must stop at start (EXIT_WAIT_MS there says why). */
 const EXIT_WAIT_MS = 15_000;
 
@@ -211,7 +212,7 @@ export async function vimeoScenario({ server, start, env, dir, g, line, logs, gp
   const cli = async (args, input) => {
     const c = start(server, venv, args); logs.push(c.out); mine.push(c.out);
     if (input !== undefined) c.child.stdin.end(input);
-    const code = await Promise.race([c.exited, sleep(8000).then(() => 'hung')]);
+    const code = await Promise.race([c.exited, sleep(CLI_WAIT_MS).then(() => 'hung')]);
     if (code === 'hung') await c.kill();
     return { code, text: c.out.all };
   };

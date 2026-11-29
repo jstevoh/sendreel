@@ -47,7 +47,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
-import { port } from './ports.mjs';
+import { CLI_WAIT_MS, port } from './ports.mjs';
 import { captionRoutes, textScenario } from './youtubeText.mjs';
 import { shortsScenario } from './youtubeShorts.mjs';
 import { ANALYTICS_MUTANTS, analyticsRoutes, analyticsScenario } from './youtubeAnalytics.mjs';
@@ -638,7 +638,7 @@ async function scenario(server, gport) {
     const setupRun = async (extra) => {
       const p = start(server, { ...env, ...extra }, ['setup']);
       logs.push(p.out);
-      const code = await Promise.race([p.exited, sleep(8000).then(() => 'timeout')]);
+      const code = await Promise.race([p.exited, sleep(CLI_WAIT_MS).then(() => 'timeout')]);
       if (code === 'timeout') await p.kill();
       return { code, text: p.out.all };
     };

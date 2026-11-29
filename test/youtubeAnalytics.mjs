@@ -40,6 +40,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CLI_WAIT_MS } from './ports.mjs';
 
 const AN = 'https://www.googleapis.com/auth/yt-analytics.readonly';
 const YT = 'https://www.googleapis.com/auth/youtube';
@@ -194,13 +195,13 @@ export async function analyticsScenario({ server, start, env, conf, dir, g, line
   s0.child.stdin.end();
   await Promise.race([s0.exited, sleep(3000)]);
   const suN = start(server, aenv, ['setup']); logs.push(suN.out);
-  await Promise.race([suN.exited, sleep(8000)]);
+  await Promise.race([suN.exited, sleep(CLI_WAIT_MS)]);
   const setupNoList = /ok\s+Analytics: this sign-in keeps no scope list/.test(suN.out.all);
   writeFileSync(join(aconf, 'token.json'), JSON.stringify(plain));
 
   // setup before: an opt-in, so not a TODO, and off.
   const su0 = start(server, aenv, ['setup']); logs.push(su0.out);
-  await Promise.race([su0.exited, sleep(8000)]);
+  await Promise.race([su0.exited, sleep(CLI_WAIT_MS)]);
   const setupOff = /ok\s+Analytics: optional, off: .*login --add analytics/.test(su0.out.all);
 
   // An unknown opt-in stops before Google is asked.
@@ -232,7 +233,7 @@ export async function analyticsScenario({ server, start, env, conf, dir, g, line
     again.code === 0 && scopesAsked().includes(AN) && String(token().scope).split(' ').includes(AN), `asked ${g.authAsked?.scope}`);
 
   const su1 = start(server, aenv, ['setup']); logs.push(su1.out);
-  await Promise.race([su1.exited, sleep(8000)]);
+  await Promise.race([su1.exited, sleep(CLI_WAIT_MS)]);
   line('setupAnalytics', 'setup says analytics is an optional step that is off, unknown for a key that keeps no scope list, then on once added',
     setupOff && setupNoList && /ok\s+Analytics: on/.test(su1.out.all), `before ${setupOff}, no list ${setupNoList}, after ${/Analytics: [^\n]*/.exec(su1.out.all)?.[0]}`);
 

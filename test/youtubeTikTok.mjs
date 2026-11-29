@@ -33,12 +33,8 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { CLI_WAIT_MS } from './ports.mjs';
 const EXIT_WAIT_MS = 15_000;
-/* How long a command that ends by itself (setup, tiktok-login, tiktok-logout) is given to end. It
-   waits on the exit, so a correct run costs only its own time; the bound is for a mutant that hangs.
-   Eight seconds was too few for `setup` on a two-core CI runner with eight scenarios beside it
-   (Node 22, 2026-11-29: the unchanged copy printed nothing before it was killed). */
-const CLI_WAIT_MS = 30_000;
 
 const MiB = 1024 * 1024;
 const CH = 5 * MiB;
