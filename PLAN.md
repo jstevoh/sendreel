@@ -62,7 +62,7 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   mutant (and `cliTypoNear` for the suggestion).
 
 - **S-7 and 44i-2b-4 (2026-11-29): no check waits on a clock for an exit.** Every
-  `Promise.race([exit, sleep])` in `test/` (31 of them across six files) is gone. A
+  `Promise.race([exit, sleep])` in `test/` (33 of them across six files, two from S-10's `cliRun`) is gone. A
   server that must stop at start (`loopback`, `settingsKeys`, `vimeoLoopback`) has its
   input closed as it starts, so a copy without the guard exits 0 and the verdict is the
   exit code however loaded the runner; commands are waited on to their exit, read on
