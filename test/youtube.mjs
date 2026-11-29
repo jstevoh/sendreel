@@ -65,6 +65,12 @@ const CHUNK = 256 * 1024;
 const SIZE = 10 * CHUNK - 4321; // ten chunks, the last one short
 const CLIENT_SECRET = `csecret-${randomBytes(6).toString('hex')}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* How long a server that must stop at start is given to stop. Three seconds was the old figure,
+   and on a two-core CI runner with eight scenarios running beside it (Node 20, the first run in
+   this repository, 2026-11-29) an unchanged copy took longer than that to read a bad settings
+   file and exit, so the control failed `settingsKeys` by load. A correct server stops in well
+   under a second, so the wait costs only the mutants that keep running, which it must outlast. */
+const EXIT_WAIT_MS = 15_000;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 // ── The stand-in Google ────────────────────────────────────────────────
@@ -330,7 +336,7 @@ async function scenario(server, gport) {
   try {
     // The override names another host: the server stops before anything.
     const stray = start(server, { ...env, SENDREEL_GOOGLE: 'http://example.com' });
-    const code = await Promise.race([stray.exited, sleep(3000).then(() => 'running')]);
+    const code = await Promise.race([stray.exited, sleep(EXIT_WAIT_MS).then(() => 'running')]);
     if (code === 'running') await stray.kill();
     line('loopback', 'an override of Google that is not 127.0.0.1 stops the server at start', code !== 'running' && code !== 0 && /only name a stand-in/.test(stray.out.stderr), `exit ${code}`);
 
@@ -645,7 +651,7 @@ async function scenario(server, gport) {
     mkdirSync(badConf, { recursive: true, mode: 0o700 });
     writeFileSync(join(badConf, 'settings.json'), JSON.stringify({ timezone: 'Europe/London' }));
     const badSettings = start(server, { ...env, SENDREEL_DIR: badConf });
-    const badCode = await Promise.race([badSettings.exited, sleep(3000).then(() => 'running')]);
+    const badCode = await Promise.race([badSettings.exited, sleep(EXIT_WAIT_MS).then(() => 'running')]);
     if (badCode === 'running') await badSettings.kill();
     line('settingsKeys', 'a settings.json key the server does not know stops it at start with the key named',
       badCode === 2 && /timezone/.test(badSettings.out.stderr) && /Known: timeZone, categoryId/.test(badSettings.out.stderr), `exit ${badCode}`);

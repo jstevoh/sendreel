@@ -6,14 +6,14 @@
   },
   "metadata": {
     "description": "sendreel: your YouTube channel from your assistant.",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "plugins": [
     {
       "name": "sendreel",
       "source": "./",
       "description": "Upload and manage your YouTube videos from your assistant: private-first resumable uploads, captions, chapters, credits, Shorts, folders, analytics and comments.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "productivity",
       "homepage": "https://github.com/jstevoh/sendreel",
       "license": "MIT"
