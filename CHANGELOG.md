@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Every tool carries MCP tool annotations: a title, and whether it only reads, can change
+  what the channel already shows, is safe to ask twice, and reaches past this computer.
+  Clients use them to let reads through and ask before public changes.
+
 ## 0.1.2 (2026-11-29)
 
 Findable in the MCP registry. The server is the same as 0.1.1.

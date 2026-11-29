@@ -23,6 +23,14 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   separate "disallow tokens" option, and says trusted publishers keep working under
   every choice). Check: `npm view sendreel@<version> _npmUser` names GitHub Actions.
 
+- **S-8 (2026-11-29): tool annotations.** Every tool carries a title and MCP's four hints
+  (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), set in one table in
+  `src/youtube/tools.js`, so a client lets reads through without a prompt and asks before the
+  calls that change what the channel shows or post in public (update_video, release_plan,
+  set_thumbnail, vimeo_update, reply_comment). Anthropic's directory expects them. Checks:
+  the `annotations` and `writeHints` lines, five mutants. A new tool (TikTok's) needs a row in
+  that table and in those lines' lists.
+
 ## Next, in order
 
 1. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload
