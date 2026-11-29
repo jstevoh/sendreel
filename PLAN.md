@@ -13,30 +13,35 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   `src/sendreel.js`, the drain's label `org.omnibrains.sendreel-drain` (44i-2a-1), the
   checks under `test/`, and the channel files made by `scripts/manifests.mjs`.
 
+- **S-1 (2026-11-29): trusted publishing.** 0.1.0 went out once by hand from the
+  owner's Mac (npm sets a trusted publisher only on a package that exists). The trusted
+  publisher (GitHub Actions, jstevoh/sendreel, release.yml) then published 0.1.1 from
+  the `release` workflow at fb5fac5 with provenance: npm lists its publisher as
+  "GitHub Actions" with `trustedPublisher` set, and the package page reads "Status:
+  Valid". Publishing access is now "Require two-factor authentication and disallow
+  bypass 2fa tokens", the strictest choice npm's page offers (it no longer has a
+  separate "disallow tokens" option, and says trusted publishers keep working under
+  every choice). Check: `npm view sendreel@<version> _npmUser` names GitHub Actions.
+
 ## Next, in order
 
-1. **S-1. Trusted publishing.** 0.1.0 was published once by hand from the owner's Mac
-   (npm sets a trusted publisher only on a package that exists). The trusted publisher
-   (GitHub Actions, jstevoh/sendreel, release.yml, npm publish allowed) was saved
-   2026-11-29 and must see its first publish within two days or it expires: 0.1.1 is that
-   publish. Then set the package's publishing access to disallow tokens.
-2. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload
+1. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload
    access (about 2026-12-05). Then one real upload, read back with `vimeo_status`;
    anything the real API answers differently from the stand-in goes into
    `test/youtubeVimeo.mjs` first. Then 0.2.0 drops "preview".
-3. **44i-2h. TikTok drafts.** The Content Posting API's upload mode lands a clip in
+2. **44i-2h. TikTok drafts.** The Content Posting API's upload mode lands a clip in
    the TikTok inbox to finish on the phone (public posting waits on TikTok's audit of
    an app; each user makes their own developer app once).
-4. **S-2. Listings.** The MCP registry (registry.modelcontextprotocol.io, `server.json`
+3. **S-2. Listings.** The MCP registry (registry.modelcontextprotocol.io, `server.json`
    with the npm package), Anthropic's plugin directory, and community lists. Drafts
    first; posting needs the owner's OK.
    - S-2a: `mcpName` `io.github.jstevoh/sendreel` in package.json, `server.json`
      made by scripts/manifests.mjs, and `registry.yml`, run by hand, publishing by
      GitHub OIDC (repotest (g)). The registry takes an npm version only if its
      package.json carries the mcpName, so the first entry is the first release after
-     this (0.1.1 if it has not gone out yet). Then run `registry` after every release.
+     this (0.1.2: 0.1.1 went out before it). Then run `registry` after every release.
    - S-2b: the community lists and Anthropic's directories, each by the owner's OK.
-5. **S-3. An icon** for the plugins and the Desktop extension (the validators warn
+4. **S-3. An icon** for the plugins and the Desktop extension (the validators warn
    without one).
 
 ## Open
