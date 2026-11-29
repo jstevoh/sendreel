@@ -39,7 +39,7 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
      made by scripts/manifests.mjs, and `registry.yml`, run by hand, publishing by
      GitHub OIDC (repotest (g)). The registry takes an npm version only if its
      package.json carries the mcpName, so the first entry is the first release after
-     this (0.1.2: 0.1.1 went out before it). Then run `registry` after every release.
+     this: 0.1.2 (0.1.1 went out before the merge, without it). Then run `registry` after every release.
    - S-2b: the community lists and Anthropic's directories, each by the owner's OK.
 4. **S-3. An icon** for the plugins and the Desktop extension (the validators warn
    without one).

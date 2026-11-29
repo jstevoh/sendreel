@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "sendreel",
   "display_name": "sendreel",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Upload and manage your YouTube videos from your assistant: private-first resumable uploads, captions, chapters, credits, Shorts, folders, analytics and comments.",
   "long_description": "Upload and manage your videos on YouTube from Claude, Codex, Antigravity or any MCP assistant: resumable uploads that go up private, a queue past the daily limit, captions, chapters, credits, Shorts, whole folders, analytics and comments.\n\nBefore first use, sign in once from a terminal: `npx sendreel setup` says which step is next, and `npx sendreel login` opens Google's consent page. The sign-in stays on this computer; the assistant never sees a key.",
   "author": {
