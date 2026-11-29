@@ -670,6 +670,11 @@ async function scenario(server, gport) {
       const p = start(server, env, args);
       const code = await Promise.race([p.exited, sleep(EXIT_WAIT_MS).then(() => 'running')]);
       if (code === 'running') await p.kill();
+      /* 'exit' can come before the last of the child's output has been read: on a loaded runner
+         (Node 22, CI on this PR) the control copy's --version was read empty that way. So the
+         lines are taken only once both pipes have ended (each given two seconds). */
+      const ended = (st) => (st.readableEnded ? Promise.resolve() : new Promise((r) => st.once('end', r)));
+      await Promise.race([Promise.all([ended(p.child.stdout), ended(p.child.stderr)]), sleep(2000)]);
       return { code, err: p.out.stderr, out: p.out.stdout };
     };
     const [cliTypo, cliHelp, cliVersion] = await Promise.all([cliRun(['stup']), cliRun(['--help']), cliRun(['--version'])]);
@@ -1054,7 +1059,7 @@ if (MUTANTS_ON) {
   }));
   const control = results.shift();
   const controlFailed = control.lines.filter((l) => !l.ok);
-  say(!control.why && control.lines.length > 0 && controlFailed.length === 0, `an unchanged copy, run beside the mutants, fails no line${controlFailed.length ? `: ${controlFailed.map((l) => l.name.slice(0, 60)).join(' | ')}` : ''}`);
+  say(!control.why && control.lines.length > 0 && controlFailed.length === 0, `an unchanged copy, run beside the mutants, fails no line${controlFailed.length ? `: ${controlFailed.map((l) => `${l.name.slice(0, 60)} [${l.detail}]`).join(' | ')}` : ''}`);
   for (const { m, why, lines } of results) {
     if (why) { say(false, `mutant without ${m.rule}: ${why}`); continue; }
     const crashed = lines.find((l) => l.rule === 'crash' && !l.ok);
