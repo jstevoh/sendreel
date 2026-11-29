@@ -23,9 +23,11 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   separate "disallow tokens" option, and says trusted publishers keep working under
   every choice). Check: `npm view sendreel@<version> _npmUser` names GitHub Actions.
 
-- **S-3 (2026-11-29): an icon.** `assets/icon.svg`, drawn for sendreel (a film reel
-  whose film runs out into an arrow; teal to blue with an amber arrow, no platform's
-  mark or red), and its 512-pixel PNG. scripts/manifests.mjs names it in the Desktop
+- **S-3 (2026-11-29): an icon.** `assets/icon.svg`, drawn for sendreel in the family of
+  the OmniBrains mark on omnibrains.org (its liquid shapes, its two gradients, rose to
+  pink and violet to cyan, on its near-black): a liquid reel whose windows are bubbles,
+  with its film pouring off and turning up into an arrow. No platform's mark or play
+  button. Its 512-pixel PNG beside it. scripts/manifests.mjs names it in the Desktop
   extension (`icon.png` at the bundle's root, which scripts/mcpb.mjs copies; the packer
   now reports it at the recommended 512x512 where it said nothing before), Codex
   (`composerIcon`, `logo`, `brandColor`) and server.json (GitHub's raw copy at the

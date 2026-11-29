@@ -25,8 +25,9 @@ const KEYWORDS = ['youtube', 'video-upload', 'captions', 'chapters', 'shorts', '
 // The MCP registry (registry.modelcontextprotocol.io) holds at most 100 characters of
 // description, and refuses a longer one at publish; test/repotest.mjs (g) holds it here.
 export const REGISTRY_DESCRIPTION = 'Your YouTube channel from your assistant: private-first uploads, captions, Shorts, analytics.';
-// The icon (assets/icon.svg, drawn for sendreel: a film reel whose film runs out into an
-// arrow; no platform's mark, by Google's brand rules) is kept beside its 512-pixel PNG,
+// The icon (assets/icon.svg, drawn for sendreel in the OmniBrains mark's liquid style and
+// colours: a reel whose film pours off into an arrow; no platform's mark, by Google's
+// brand rules) is kept beside its 512-pixel PNG,
 // which is what the channels take. Codex reads it from the plugin folder, the Desktop
 // extension from the bundle's root (scripts/mcpb.mjs copies it there, as `icon.png`,
 // because the packer accepts only a plain relative path), and the MCP registry only by
@@ -36,7 +37,7 @@ export const REGISTRY_DESCRIPTION = 'Your YouTube channel from your assistant: p
 export const ICON = 'assets/icon.png';
 export const BUNDLE_ICON = 'icon.png';
 export const iconUrl = (v) => `https://raw.githubusercontent.com/jstevoh/sendreel/v${v}/${ICON}`;
-const BRAND = '#0F766E';
+const BRAND = '#a78bfa';
 const PROMPTS = ['Upload ~/Movies/film.mp4 to my channel as a private video', 'Which of my videos were watched longest this month?', 'Show me the comments nobody has answered yet'];
 
 export const json = (o) => `${JSON.stringify(o, null, 2)}\n`;
