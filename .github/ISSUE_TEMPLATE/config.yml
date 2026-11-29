@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/jstevoh/sendreel/security/advisories/new
+    about: Report it privately here, never in a public issue (see SECURITY.md).
+  - name: The README's troubleshooting section
+    url: https://github.com/jstevoh/sendreel#troubleshooting
+    about: Signed out every 7 days, the "unverified app" screen, the daily quota.

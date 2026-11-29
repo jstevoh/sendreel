@@ -9,6 +9,15 @@
   },
   "websiteUrl": "https://github.com/jstevoh/sendreel#readme",
   "version": "0.1.2",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/jstevoh/sendreel/v0.1.2/assets/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
   "packages": [
     {
       "registryType": "npm",

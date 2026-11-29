@@ -1,0 +1,41 @@
+name: Something went wrong
+description: A tool, upload, queue or command did not do what it says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A security problem goes to [private reporting](https://github.com/jstevoh/sendreel/security/advisories/new), not here.
+        **Never paste a key, a token or anything from the key folder**: this page is public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What you asked and what happened
+      description: What you asked the assistant (or the command you ran), what you expected, and what it did. The tool's reply helps.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: What `npx sendreel setup` prints
+      description: It never prints a key or token. Replace your user name in the folder path if you like.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The plugin's or extension's version, or the `sendreel@…` in your assistant's settings (plain `npx sendreel` is the latest).
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Your computer
+      options: [macOS, Windows, Linux]
+    validations:
+      required: true
+  - type: dropdown
+    id: assistant
+    attributes:
+      label: Your assistant
+      options: [Claude Code, Claude Desktop, Codex, Antigravity, Another MCP client]
