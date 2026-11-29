@@ -27,6 +27,9 @@
  *       namespace/name form, with at most 100 characters of description, naming
  *       this package at this version; and registry.yml publishes it only by hand,
  *       by GitHub's OIDC, with a pinned and verified mcp-publisher and no token.
+ *   (h) no scenario waits on a clock for a process to stop (PLAN S-7, 44i-2b-4):
+ *       nothing in test/ races an exit against a sleep, which is what let a
+ *       loaded runner fail an unchanged copy; shown to catch one planted line.
  */
 import { spawnSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -139,6 +142,14 @@ check(/^\s*workflow_dispatch:\s*$/m.test(triggers) && !/push:|tags:|schedule:|wo
   && /mcp-publisher login github-oidc/.test(registry) && /MCP_PUBLISHER_VERSION: v\d+\.\d+\.\d+/.test(registry) && /cosign verify-blob/.test(registry)
   && /npm view "sendreel@\$V" mcpName/.test(registry) && !/TOKEN|secrets\./.test(registry.replace(/token\.actions\.githubusercontent\.com/g, '')),
   '(g) registry.yml publishes only by hand, by GitHub OIDC, with a pinned and verified mcp-publisher, after npm shows the mcpName, and names no token');
+
+// (h) no exit raced against a clock.
+const CLOCKED_EXIT = /Promise\.race\(\[[^\]]*\.exited[^\]]*\bsleep\(|Promise\.race\(\[[^\]]*\bsleep\([^\]]*\.exited/;
+const clocked = (text) => text.split('\n').flatMap((l, i) => (CLOCKED_EXIT.test(l) ? [i + 1] : []));
+const testFiles = fs.readdirSync(path.join(ROOT, 'test')).filter((f) => f.endsWith('.mjs') && f !== 'repotest.mjs');
+const clockHits = testFiles.flatMap((f) => clocked(fs.readFileSync(path.join(ROOT, 'test', f), 'utf8')).map((n) => `test/${f}:${n}`));
+const plantedClock = clocked(`const a = 1;\n    const code = await Promise.race([p.exited, sl${'eep'}(5000).then(() => 'timeout')]);\n`);
+check(clockHits.length === 0 && plantedClock.join() === '2', `(h) no test in test/ races a process's exit against a sleep, over ${testFiles.length} files (a planted one is caught at its line)`, clockHits.join(', '));
 
 console.log(failures.length ? `\n${failures.length} FAILED.` : '\nAll repository checks pass.');
 process.exit(failures.length ? 1 : 0);

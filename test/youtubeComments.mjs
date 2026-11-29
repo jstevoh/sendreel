@@ -190,21 +190,18 @@ export async function commentsScenario({ server, start, env, conf, dir, g, line,
     await s.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } });
     return s;
   };
-  const end = async (s) => { s.child.stdin.end(); await Promise.race([s.exited, sleep(3000)]); };
-  const setupLine = async () => { const su = start(server, cenv, ['setup']); logs.push(su.out); await Promise.race([su.exited, sleep(8000)]); return /^.*Comments: .*$/m.exec(su.out.all)?.[0] ?? ''; };
+  const end = async (s) => { s.child.stdin.end(); await s.done(); };
+  const setupLine = async () => { const su = start(server, cenv, ['setup']); logs.push(su.out); await su.done(); return /^.*Comments: .*$/m.exec(su.out.all)?.[0] ?? ''; };
   const loginWith = async (args) => {
     const lg = start(server, cenv, ['login', ...args]);
     logs.push(lg.out);
-    let url = null; let gone = false;
-    lg.exited.then(() => { gone = true; });
-    await until(() => { url = /(http:\/\/127\.0\.0\.1:\d+\/auth\?\S+)/.exec(lg.out.stderr)?.[1]; return url || gone; }, 4000);
+    const url = (await lg.seen(/(http:\/\/127\.0\.0\.1:\d+\/auth\?\S+)/))?.[1];
     if (url) {
       const r = await fetch(url, { redirect: 'manual' }).catch(() => null);
       const back = r?.headers.get('location');
       if (back) await fetch(back).catch(() => null);
     }
-    const code = await Promise.race([lg.exited, sleep(6000).then(() => 'running')]);
-    if (code === 'running') await lg.kill();
+    const code = await lg.done();
     return { code, stderr: lg.out.stderr };
   };
 

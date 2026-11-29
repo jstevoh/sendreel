@@ -23,6 +23,15 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   separate "disallow tokens" option, and says trusted publishers keep working under
   every choice). Check: `npm view sendreel@<version> _npmUser` names GitHub Actions.
 
+- **S-7 and 44i-2b-4 (2026-11-29): no check waits on a clock for an exit.** Every
+  `Promise.race([exit, sleep])` in `test/` (31 of them across six files) is gone. A
+  server that must stop at start (`loopback`, `settingsKeys`, `vimeoLoopback`) has its
+  input closed as it starts, so a copy without the guard exits 0 and the verdict is the
+  exit code however loaded the runner; commands are waited on to their exit, read on
+  'close' so the last of stderr is in; the second drain in `drainLock` is raced against
+  the stand-in's own sign that it took the job. A copy that never exits is killed at two
+  minutes and named 'hung'. repotest (h) fails on any exit raced against a sleep.
+
 ## Next, in order
 
 1. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload
@@ -52,16 +61,14 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
 
 ## Open
 
-- **S-7. The checks' fixed waits.** The control copy failed `settingsKeys` on Node 20 in
-  CI (three seconds was too short on a loaded two-core runner); the waits for a server
-  that must stop are now fifteen seconds (0.1.1). The other fixed waits (44i-2b-4) are the
-  same kind of risk: they should wait on an exit, not a clock.
+- **44i-2b-5.** The checks still poll some state with a deadline (`until(..., ms)`: the
+  stalled chunk, an upload's status, a caption's arrival, a Vimeo job). None waits on an
+  exit, but each is a clock a loaded runner could outlast; each could wait on the
+  stand-in's own sign instead, as the second drain now does.
 - **44i-2a-2.** The Windows drain's output has nowhere to go (Task Scheduler takes no
   redirect without a shell); `upload_status` is the record there.
 - **44i-2b-3.** A film with several pieces credits one `{music}`; an album film needs a
   credits line of its own, or a list form of `music`.
-- **44i-2b-4.** The fixed timeouts in the `loopback`, `setup` and `settingsKeys` lines
-  wait a set time rather than on an exit.
 - **44i-2c-1.** reelreader's `best.mp4` is landscape, so it is refused as a Short; a
   9:16 cut belongs in reelreader.
 - **44i-2c-3.** AVI and other kinds are not read, so a Short in one is refused ("export

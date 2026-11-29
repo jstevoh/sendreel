@@ -65,12 +65,18 @@ const CHUNK = 256 * 1024;
 const SIZE = 10 * CHUNK - 4321; // ten chunks, the last one short
 const CLIENT_SECRET = `csecret-${randomBytes(6).toString('hex')}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-/* How long a server that must stop at start is given to stop. Three seconds was the old figure,
-   and on a two-core CI runner with eight scenarios running beside it (Node 20, the first run in
-   this repository, 2026-11-29) an unchanged copy took longer than that to read a bad settings
-   file and exit, so the control failed `settingsKeys` by load. A correct server stops in well
-   under a second, so the wait costs only the mutants that keep running, which it must outlast. */
-const EXIT_WAIT_MS = 15_000;
+/* No line waits on a clock for a process to stop (PLAN S-7, 44i-2b-4). The check used to race
+   each exit against a fixed wait (three seconds, then fifteen), and on a loaded two-core CI runner
+   an unchanged copy took longer than that to read a bad settings file and exit, so the control
+   failed `settingsKeys` by load, not by the rule. Now a server that must stop at start has its
+   input closed as it starts: a correct one stops on its guard with its own code, and a copy
+   without the guard reads the end of its input and exits 0, as the protocol says a server whose
+   client has gone does, so the verdict is the exit code however slow the machine. A command
+   (drain, setup, login) ends by itself, and the one that a mutant can hold forever (the second
+   drain, held by the stand-in) is raced against the stand-in's own sign that it got through.
+   HUNG_MS is only the floor under a copy that never exits at all, so the run ends and names it
+   'hung'; at two minutes against a correct server's well under one second, no load reaches it. */
+const HUNG_MS = 120_000;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 // ── The stand-in Google ────────────────────────────────────────────────
@@ -281,14 +287,32 @@ function standIn(gport) {
 function start(server, env, args = []) {
   const child = spawn(process.execPath, [server, ...args], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
   const out = { all: '', stderr: '', pending: new Map(), notifications: [], next: 1 };
-  child.stderr.on('data', (d) => { out.stderr += d; out.all += d; });
+  // A server that has already stopped makes a late write or end on its input fail with EPIPE; that is not the check's to report.
+  child.stdin.on('error', () => {});
+  const watchers = new Set();
+  child.stderr.on('data', (d) => { out.stderr += d; out.all += d; for (const w of watchers) w(); });
   createInterface({ input: child.stdout }).on('line', (line) => {
     out.all += `${line}\n`;
     let m; try { m = JSON.parse(line); } catch { return; }
     if (m.method && m.id === undefined) out.notifications.push(m);
     out.pending.get(m.id)?.(m); out.pending.delete(m.id);
   });
-  const exited = new Promise((r) => child.on('exit', (code) => r(code)));
+  /* 'close', not 'exit': 'exit' can come before the last of stderr is read, and a line that reads
+     the words a server stopped with (loopback, settingsKeys) must see all of them. */
+  let hung = false;
+  const exited = new Promise((r) => child.on('close', (code) => r(hung ? 'hung' : code)));
+  /* Its input ended (with `input` first, if given), then its exit: the code, or 'hung' past HUNG_MS. */
+  const done = (input) => {
+    if (input !== undefined) child.stdin.end(input); else child.stdin.end();
+    const t = setTimeout(() => { hung = true; child.kill('SIGKILL'); }, HUNG_MS);
+    return exited.finally(() => clearTimeout(t));
+  };
+  /* The first match of `re` in what it writes to stderr, or null once it has exited without one. */
+  const seen = (re) => new Promise((r) => {
+    const look = () => { const m = re.exec(out.stderr); if (m) { watchers.delete(look); r(m); } };
+    watchers.add(look); look();
+    exited.then(() => { watchers.delete(look); r(re.exec(out.stderr)); });
+  });
   const rpc = (method, params, ms = 20_000) => new Promise((res) => {
     const id = out.next++;
     const t = setTimeout(() => { out.pending.delete(id); res({ timeout: true }); }, ms);
@@ -301,7 +325,7 @@ function start(server, env, args = []) {
     let v = t; try { v = JSON.parse(t); } catch { /* words */ }
     return { error: Boolean(m.result?.isError) || Boolean(m.timeout), text: t, v };
   };
-  return { child, out, exited, rpc, tool, kill: () => { child.kill('SIGKILL'); return exited; } };
+  return { child, out, exited, done, seen, rpc, tool, kill: () => { child.kill('SIGKILL'); return exited; } };
 }
 
 const until = async (fn, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await sleep(50); } return false; };
@@ -336,9 +360,8 @@ async function scenario(server, gport) {
   try {
     // The override names another host: the server stops before anything.
     const stray = start(server, { ...env, SENDREEL_GOOGLE: 'http://example.com' });
-    const code = await Promise.race([stray.exited, sleep(EXIT_WAIT_MS).then(() => 'running')]);
-    if (code === 'running') await stray.kill();
-    line('loopback', 'an override of Google that is not 127.0.0.1 stops the server at start', code !== 'running' && code !== 0 && /only name a stand-in/.test(stray.out.stderr), `exit ${code}`);
+    const code = await stray.done();
+    line('loopback', 'an override of Google that is not 127.0.0.1 stops the server at start', code !== 'hung' && code !== 0 && /only name a stand-in/.test(stray.out.stderr), `exit ${code}`);
 
     // The client file, as Google Cloud downloads it.
     mkdirSync(conf, { recursive: true, mode: 0o755 }); // as the owner would make it; the server closes it
@@ -348,7 +371,7 @@ async function scenario(server, gport) {
     const lg = start(server, env, ['login']);
     logs.push(lg.out);
     let authUrl = null;
-    await until(() => { authUrl = /(http:\/\/127\.0\.0\.1:\d+\/auth\?\S+)/.exec(lg.out.stderr)?.[1]; return authUrl; }, 5000);
+    authUrl = (await lg.seen(/(http:\/\/127\.0\.0\.1:\d+\/auth\?\S+)/))?.[1] ?? null;
     let wrongState = 0; let signed = false;
     if (authUrl) {
       const redirect = new URL(authUrl).searchParams.get('redirect_uri');
@@ -356,8 +379,7 @@ async function scenario(server, gport) {
       const r = await fetch(authUrl, { redirect: 'manual' });
       const back = r.headers.get('location');
       const page = back ? await fetch(back).catch(() => ({ status: 0 })) : { status: 0 };
-      const code2 = await Promise.race([lg.exited, sleep(5000).then(() => 'running')]);
-      if (code2 === 'running') await lg.kill();
+      const code2 = await lg.done();
       signed = page.status === 200 && code2 === 0;
     } else await lg.kill();
     line('state', 'a sign-in answer with the wrong state is refused (400) and the sign-in waits for the real one', wrongState === 400 && signed, `wrong state answered ${wrongState}`);
@@ -443,8 +465,7 @@ async function scenario(server, gport) {
     line('update', 'privacy changes when it is named, and list_videos shows it', !pub.error && g.videos.get(v?.id)?.status.privacyStatus === 'public' && Array.isArray(lv.v) && lv.v[0]?.title === 'A new title' && lv.v[0]?.privacy === 'public', lv.text.slice(0, 160));
     const bad = await b.tool('update_video', { video_id: v?.id, privacy: 'public', publish_at: '2030-01-01T00:00:00Z' });
     line('update', 'a schedule with a public privacy is refused before YouTube is asked', bad.error && g.updates === 2);
-    b.child.stdin.end();
-    await Promise.race([b.exited, sleep(3000)]);
+    await b.done();
 
     // ── Queue, drain, manifest, plist (PLAN 44i-5, 44i-6) ──────────────
     const readJson = (p) => { try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return {}; } };
@@ -474,8 +495,7 @@ async function scenario(server, gport) {
     const reqBeforeB = g.requests;
     const dBefore = start(server, { ...env, SENDREEL_NOW: String(t0 + 3600_000) }, ['drain']);
     logs.push(dBefore.out);
-    const codeB = await Promise.race([dBefore.exited, sleep(10_000).then(() => 'timeout')]);
-    if (codeB === 'timeout') await dBefore.kill();
+    const codeB = await dBefore.done();
     line('drainWait', 'drain before notBefore sends nothing to the stand-in', codeB === 0 && g.requests === reqBeforeB, `code ${codeB}, reqs ${g.requests - reqBeforeB}`);
 
     // (c) drain after notBefore uploads the file byte for byte, private, into its playlist, one session
@@ -483,8 +503,7 @@ async function scenario(server, gport) {
     const sessionsBeforeC = g.sessions.length;
     const dAfter = start(server, { ...env, SENDREEL_NOW: String(tAfter) }, ['drain']);
     logs.push(dAfter.out);
-    const codeC = await Promise.race([dAfter.exited, sleep(15_000).then(() => 'timeout')]);
-    if (codeC === 'timeout') await dAfter.kill();
+    const codeC = await dAfter.done();
     const sC = g.sessions[sessionsBeforeC];
     const v2 = sC?.video;
     line('drainUpload', 'drain after notBefore uploads the file byte for byte, private, into its playlist, with one session',
@@ -505,20 +524,25 @@ async function scenario(server, gport) {
       `reqs ${g.requests - reqBeforeE}, dup ${qDup.error}`);
 
     // (d) a second drain while the first holds the job does not start a second session
+    /* Neither drain is waited on by a clock (44i-2b-4). The first is let in once the stand-in has
+       its upload's start in hand (or it has exited without one); the second then either exits on
+       its own, as it must, or reaches the stand-in's start too, which is the stand-in's own word
+       that it took the job (a copy without the lock), and it is then held there until released. */
     g.holdStart = new Promise((r) => { g.releaseStart = r; });
     const startCallsBefore = g.startCalls;
-    let entered = false;
-    g.onStartEnter = () => { entered = true; };
+    let firstIn; let secondIn;
+    const firstStart = new Promise((r) => { firstIn = r; });
+    const secondStart = new Promise((r) => { secondIn = r; });
+    g.onStartEnter = () => { if (g.startCalls === startCallsBefore + 1) firstIn(true); else secondIn('took the job'); };
     const d1 = start(server, { ...env, SENDREEL_NOW: String(tAfter + 60_000) }, ['drain']);
     logs.push(d1.out);
-    await until(() => entered, 5000);
+    const entered = await Promise.race([firstStart, d1.exited.then(() => false)]);
     const d2 = start(server, { ...env, SENDREEL_NOW: String(tAfter + 60_000) }, ['drain']);
     logs.push(d2.out);
-    const d2Code = await Promise.race([d2.exited, sleep(10_000).then(() => 'timeout')]);
-    if (d2Code === 'timeout') await d2.kill();
+    const d2Code = await Promise.race([d2.done(), secondStart]);
     g.holdStart = null; g.onStartEnter = null; g.releaseStart?.();
-    const d1Code = await Promise.race([d1.exited, sleep(10_000).then(() => 'timeout')]);
-    if (d1Code === 'timeout') await d1.kill();
+    const d1Code = await d1.done();
+    if (d2Code === 'took the job') await d2.done();
     const v3 = g.sessions[sessionsBeforeC + 1]?.video;
     line('drainLock', 'a second drain while the first holds the job does not start a second session',
       entered && d1Code === 0 && d2Code === 0 && g.startCalls === startCallsBefore + 1 && g.sessions.length === sessionsBeforeC + 2,
@@ -553,15 +577,13 @@ async function scenario(server, gport) {
     const mdFile = join(dir, 'manifest.md');
     const cliMan = start(server, env, ['manifest', '--md', mdFile]);
     logs.push(cliMan.out);
-    const cliCode = await Promise.race([cliMan.exited, sleep(5000).then(() => 'timeout')]);
-    if (cliCode === 'timeout') await cliMan.kill();
+    const cliCode = await cliMan.done();
     const mdText = readText(mdFile);
     line('manifestSync', 'manifest sync over two pages keeps local status and reason across the sync',
       Boolean(v2?.id) && g.playlistPages - pagesBeforeF >= 4 && v2Entry?.title === 'Updated on YouTube' && v2Entry?.status === 'rerecord' && v2Entry?.reason === 'blurry edge' && v4Entry?.status === 'removed' && cliCode === 0 && mdText.includes('rerecord') && mdText.includes(v2.id),
       `pages ${g.playlistPages - pagesBeforeF}, v2 ${v2Entry?.title} / ${v2Entry?.status} / ${v2Entry?.reason}, v4 ${v4Entry?.status}`);
 
-    c.child.stdin.end();
-    await Promise.race([c.exited, sleep(3000)]);
+    await c.done();
 
     // (a') the floor. In (a) the last upload was a minute old, so lastUploadAt + 24 h
     // was always the later term and a server without the now + 2 h floor passed it
@@ -582,8 +604,7 @@ async function scenario(server, gport) {
     line('limitFloor', 'an upload refused by the daily limit a day after the last upload waits exactly now + 2 h',
       !resF.error && g.limitNext === 0 && g.startCalls === startsBeforeF + 1 && jobF?.state === 'queued' && nbF === tF + 2 * 3600_000,
       `state ${jobF?.state}, nb - now ${(nbF - tF) / 60_000} min, starts ${g.startCalls - startsBeforeF}`);
-    cF.child.stdin.end();
-    await Promise.race([cF.exited, sleep(3000)]);
+    await cF.done();
 
     // (h) install-agent writes a valid plist without running launchctl under the env var
     const fakeHome = join(dir, 'home');
@@ -601,8 +622,7 @@ async function scenario(server, gport) {
     const agentRun = async (platform, cmd) => {
       const p = start(server, { ...env, HOME: fakeHome, XDG_CONFIG_HOME: join(fakeHome, '.config'), PATH: `${fakeBin}:${process.env.PATH}`, SENDREEL_NO_LAUNCHCTL: '1', SENDREEL_PLATFORM: platform }, [cmd]);
       logs.push(p.out);
-      const code = await Promise.race([p.exited, sleep(5000).then(() => 'timeout')]);
-      if (code === 'timeout') await p.kill();
+      const code = await p.done();
       return { code, err: p.out.stderr };
     };
     const exists = (f) => { try { statSync(f); return true; } catch { return false; } };
@@ -635,8 +655,7 @@ async function scenario(server, gport) {
     const setupRun = async (extra) => {
       const p = start(server, { ...env, ...extra }, ['setup']);
       logs.push(p.out);
-      const code = await Promise.race([p.exited, sleep(8000).then(() => 'timeout')]);
-      if (code === 'timeout') await p.kill();
+      const code = await p.done();
       return { code, text: p.out.all };
     };
     const emptyConf = join(dir, 'empty-conf');
@@ -651,8 +670,7 @@ async function scenario(server, gport) {
     mkdirSync(badConf, { recursive: true, mode: 0o700 });
     writeFileSync(join(badConf, 'settings.json'), JSON.stringify({ timezone: 'Europe/London' }));
     const badSettings = start(server, { ...env, SENDREEL_DIR: badConf });
-    const badCode = await Promise.race([badSettings.exited, sleep(EXIT_WAIT_MS).then(() => 'running')]);
-    if (badCode === 'running') await badSettings.kill();
+    const badCode = await badSettings.done();
     line('settingsKeys', 'a settings.json key the server does not know stops it at start with the key named',
       badCode === 2 && /timezone/.test(badSettings.out.stderr) && /Known: timeZone, categoryId/.test(badSettings.out.stderr), `exit ${badCode}`);
 
@@ -713,8 +731,7 @@ async function scenario(server, gport) {
     // Drain the queued replacement (plus Floor film if due) with NO_NOTIFY=1 and fake osascript on PATH
     const drainRepl = start(server, { ...env, PATH: `${fakeBin}:${process.env.PATH}`, SENDREEL_NO_NOTIFY: '1', SENDREEL_NOW: String(tF + 3 * 3600_000) }, ['drain']);
     logs.push(drainRepl.out);
-    const drainReplCode = await Promise.race([drainRepl.exited, sleep(15_000).then(() => 'timeout')]);
-    if (drainReplCode === 'timeout') await drainRepl.kill();
+    const drainReplCode = await drainRepl.done();
     let notifyRan = false;
     notifyRan = ['osascript', 'notify-send', 'powershell'].some((b) => { try { statSync(join(dir, `${b}-ran`)); return true; } catch { return false; } });
     const vNew = g.sessions.slice(sessionsBeforeJ).map((s) => s.video).find((vv) => vv && sha(vv.bytes) === sha(bytesRepl));
@@ -786,8 +803,7 @@ async function scenario(server, gport) {
       && !realPlan.error && g.updates === updatesBeforeL + 2 && realPlan.v?.quota_cost === 100 && dstOk,
       `updates dry ${updatesAfterDry - updatesBeforeL} / all ${g.updates - updatesBeforeL}, slots ${slot0 ? pacWall(slot0) : 'none'} / ${slot1 ? pacWall(slot1) : 'none'} / ${slot2 ? pacWall(slot2) : 'none'}`);
 
-    c2.child.stdin.end();
-    await Promise.race([c2.exited, sleep(3000)]);
+    await c2.done();
 
     // (m) the words around a video (44i-2b): credits, chapters, captions, other languages (scripts/youtubeText.mjs)
     await textScenario({ server, start, env, conf, dir, g, line, logs, chunk: CHUNK });
