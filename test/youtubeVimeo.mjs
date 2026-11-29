@@ -230,6 +230,12 @@ export async function vimeoScenario({ server, start, env, dir, g, line, logs, gp
   const away = start(server, { ...venv, SENDREEL_VIMEO: 'http://example.com' }); logs.push(away.out);
   const awayCode = await Promise.race([away.exited, sleep(EXIT_WAIT_MS).then(() => 'running')]);
   if (awayCode === 'running') await away.kill();
+  /* The child's 'exit' can fire before its last stderr has been read on a loaded runner.
+     CI, 2026-11-29: the control copy failed this line on two pull requests, once shown as
+     "exit 2": a server that had stopped as it should, its message not read yet. So the
+     words are taken once stderr has ended (two seconds at most), as cliRun does. */
+  const errEnded = away.child.stderr.readableEnded ? Promise.resolve() : new Promise((r) => away.child.stderr.once('end', r));
+  await Promise.race([errEnded, sleep(2000)]);
   line('vimeoLoopback', 'Vimeo: an override that is not 127.0.0.1 stops the server at start', awayCode !== 'running' && awayCode !== 0 && /VIMEO override may only name a stand-in/.test(away.out.stderr), `exit ${awayCode}`);
 
   // Before vimeo-login: words, and nothing asked.
