@@ -67,6 +67,11 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   (stdout, exit 0), and any other word exits 2 with the nearest command (two edits or
   fewer) and the list on stderr. Checks `cliTypo`, `cliHelp`, `cliVersion`, each with a
   mutant (and `cliTypoNear` for the suggestion).
+- **S-15 (2026-11-29): README help.** A short sample conversation (what it says before
+  a write, private first, public only when asked) and a troubleshooting section: the
+  7-day sign-out of a Testing app, Google's "unverified app" screen, and the quota and
+  upload limit (queued, not lost). repotest (l) holds each entry to the words the server
+  really prints, and fails on a copy whose sign-in message is reworded.
 
 - **S-7 and 44i-2b-4 (2026-11-29): no check waits on a clock for an exit.** Every
   `Promise.race([exit, sleep])` in `test/` (33 of them across six files, two from S-10's `cliRun`) is gone. A
@@ -76,6 +81,10 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   'close' so the last of stderr is in; the second drain in `drainLock` is raced against
   the stand-in's own sign that it took the job. A copy that never exits is killed at two
   minutes and named 'hung'. repotest (h) fails on any exit raced against a sleep.
+
+- **0.1.3 (2026-11-29): a release of S-3, S-8, S-9, S-10, S-14 and S-7.** The version,
+  every channel file and CHANGELOG's section in one PR; then the `release` workflow on
+  main. Its `registry` job is S-8's first real run (see Open).
 
 ## Next, in order
 

@@ -9,9 +9,25 @@
   `user.info.basic` and `video.upload`, never the scope that posts. Each person makes
   a TikTok developer app of their own (its sandbox is enough). Built and tested
   against a stand-in of TikTok's API, not yet run against a live account.
+
+## 0.1.3 (2026-11-29)
+
+Annotated tools, an icon, a command line that answers a typo, and a release that lists
+itself in the MCP registry.
+
 - Every tool carries MCP tool annotations: a title, and whether it only reads, can change
   what the channel already shows, is safe to ask twice, and reaches past this computer.
   Clients use them to let reads through and ask before public changes.
+- An icon, in the Claude Desktop extension, the Codex plugin and the MCP registry entry.
+- `npx sendreel --help` prints the commands and `--version` the version; a mistyped
+  command exits with the nearest one instead of starting the server and waiting.
+- The `release` workflow runs the MCP registry listing as its last job, so each release
+  shows in the registry without a hand run.
+- Every GitHub Action is pinned to a commit, kept current by Dependabot.
+- `SECURITY.md` (private vulnerability reporting) and issue forms for setup help, bugs
+  and ideas.
+- The checks wait on a process's exit, never on a clock, so a loaded runner no longer
+  turns a pass into a failure.
 
 ## 0.1.2 (2026-11-29)
 

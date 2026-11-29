@@ -51,6 +51,11 @@
  *   (k) no scenario waits on a clock for a process to stop (PLAN S-7, 44i-2b-4):
  *       nothing in test/ races an exit against a sleep, which is what let a
  *       loaded runner fail an unchanged copy; shown to catch one planted line.
+ *   (l) the README's troubleshooting quotes what the server says: each entry names
+ *       the words a person sees (the expired sign-in, the spent quota, the upload
+ *       limit) and its fix, and those words are still in the server, so a reworded
+ *       message cannot leave the README pointing at text nobody will see. Shown to
+ *       fail on a copy whose sign-in message is reworded.
  */
 import { spawnSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -283,6 +288,31 @@ const testFiles = fs.readdirSync(path.join(ROOT, 'test')).filter((f) => f.endsWi
 const clockHits = testFiles.flatMap((f) => clocked(fs.readFileSync(path.join(ROOT, 'test', f), 'utf8')).map((n) => `test/${f}:${n}`));
 const plantedClock = clocked(`const a = 1;\n    const code = await Promise.race([p.exited, sl${'eep'}(5000).then(() => 'timeout')]);\n`);
 check(clockHits.length === 0 && plantedClock.join() === '2', `(k) no test in test/ races a process's exit against a sleep, over ${testFiles.length} files (a planted one is caught at its line)`, clockHits.join(', '));
+
+// (l) the README's troubleshooting and the server's own words.
+export function troubleshooting(root) {
+  const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
+  const readme = read('README.md'), server = read('src', 'sendreel.js');
+  const section = readme.slice(readme.indexOf('## Troubleshooting'), readme.indexOf('\n## ', readme.indexOf('## Troubleshooting') + 3));
+  const wrong = [];
+  for (const [said, fix] of [['The YouTube sign-in has expired or was revoked', 'Publish app'], ["YouTube's daily quota is spent", 'midnight Pacific'], ['daily upload limit', 'queued, not\nlost']]) {
+    if (!section.includes(said)) wrong.push(`README: "${said}"`);
+    if (!server.includes(said)) wrong.push(`server: "${said}"`);
+    if (!section.includes(fix)) wrong.push(`README fix: "${fix}"`);
+  }
+  if (!/every 7 days, the Google app is still in Testing: publish it/.test(server)) wrong.push('server: the 7-day hint');
+  if (!/resets at midnight Pacific/.test(server)) wrong.push('server: the quota reset');
+  return wrong;
+}
+const tsWrong = troubleshooting(ROOT);
+check(tsWrong.length === 0, '(l) README troubleshooting quotes the server: the 7-day sign-out, the spent quota, the upload limit, each with its fix', tsWrong.join('; '));
+const tsCopy = fs.mkdtempSync(path.join(os.tmpdir(), 'sendreel-ts-'));
+fs.cpSync(path.join(ROOT, 'README.md'), path.join(tsCopy, 'README.md'));
+fs.mkdirSync(path.join(tsCopy, 'src'));
+fs.writeFileSync(path.join(tsCopy, 'src', 'sendreel.js'), fs.readFileSync(path.join(ROOT, 'src', 'sendreel.js'), 'utf8').replace('The YouTube sign-in has expired or was revoked', 'Sign in again'));
+const tsReworded = troubleshooting(tsCopy);
+check(tsReworded.includes('server: "The YouTube sign-in has expired or was revoked"'), '(l) a copy whose sign-in message is reworded fails', tsReworded.join('; '));
+fs.rmSync(tsCopy, { recursive: true, force: true });
 
 console.log(failures.length ? `\n${failures.length} FAILED.` : '\nAll repository checks pass.');
 process.exit(failures.length ? 1 : 0);

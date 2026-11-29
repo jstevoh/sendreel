@@ -9,8 +9,8 @@ Report it privately, never in a public issue:
 **[Report a vulnerability](https://github.com/jstevoh/sendreel/security/advisories/new)**
 (GitHub's private vulnerability reporting; only the maintainers see it).
 
-Say what you found, the version (the plugin's or extension's, or the `sendreel@…` in
-your assistant's settings), and the steps that show it. Leave out any real key or token: a stand-in
+Say what you found, the version (`npx sendreel --version`, the plugin's or extension's,
+or the `sendreel@…` in your assistant's settings), and the steps that show it. Leave out any real key or token: a stand-in
 one shows the problem as well. You will hear back within a week, and a fix for a real
 problem goes out as a new release, credited to you unless you would rather not be.
 

@@ -103,6 +103,49 @@ Then ask: *"List my latest videos"*, *"Upload ~/Movies/film.mp4 as a private vid
 called Dawn"*, *"Queue everything in ~/Films/release and plan it one a day at 9 AM"*,
 *"Which comments haven't I answered?"*
 
+## What a conversation looks like
+
+> **You:** Upload ~/Movies/dawn.mp4 as Dawn, with the chapters from dawn.txt.
+>
+> **Assistant:** I'll upload `dawn.mp4` (1.2 GB) to your channel as a **private** video
+> called "Dawn", with 5 chapters from `dawn.txt` in the description. Go ahead?
+>
+> **You:** Yes.
+>
+> **Assistant:** Uploading… done. "Dawn" is up, private: https://youtu.be/… Want
+> captions too? That's 400 quota units for each file.
+>
+> **You:** Not now. Make it public Saturday at 9 AM.
+>
+> **Assistant:** Scheduled: "Dawn" goes public Saturday at 9:00 AM your time. Until
+> then it stays private.
+
+The assistant says what it will do before a write, uploads private, and makes a video
+public only because you said so in the conversation.
+
+## Troubleshooting
+
+**Signed out every 7 days** (`The YouTube sign-in has expired or was revoked`). Your
+Google app is still in **Testing**, and Google ends a Testing app's sign-ins after 7
+days. In Google Cloud, **Google Auth Platform → Audience → Publish app**, then
+`npx sendreel login` once more. Publishing does not make anything of yours public: it
+only lets the sign-in last.
+
+**"Google hasn't verified this app"** at sign-in. Expected: the app is your own,
+made in your own project, and Google verifies only apps offered to other people.
+Choose **Advanced**, then **Go to** your project's name, and allow the access it lists.
+
+**Out of quota** (`YouTube's daily quota is spent` or `daily upload limit`). Your
+project has 10,000 units a day, and it resets at midnight Pacific time; the channel
+also has its own daily upload limit. An upload refused for either is **queued, not
+lost**: with `npx sendreel install-agent` the hourly drain finishes it after the reset
+and tells you. Captions cost 400 units each, so a batch of captioned films runs out
+first.
+
+Still stuck? `npx sendreel setup` names the next thing to fix. If it does not help,
+[open a setup issue](https://github.com/jstevoh/sendreel/issues/new?template=setup-help.yml)
+with what it prints (it never prints a key).
+
 ## Settings
 
 `settings.json` beside the client file, all optional:
