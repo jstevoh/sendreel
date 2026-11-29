@@ -61,6 +61,10 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   fewer) and the list on stderr. Checks `cliTypo`, `cliHelp`, `cliVersion`, each with a
   mutant (and `cliTypoNear` for the suggestion).
 
+- **0.1.3 (2026-11-29): a release of S-3, S-8, S-9, S-10 and S-14.** The version,
+  every channel file and CHANGELOG's section in one PR; then the `release` workflow on
+  main. Its `registry` job is S-8's first real run (see Open).
+
 ## Next, in order
 
 1. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload

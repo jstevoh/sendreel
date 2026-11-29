@@ -8,10 +8,10 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/jstevoh/sendreel#readme",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "icons": [
     {
-      "src": "https://raw.githubusercontent.com/jstevoh/sendreel/v0.1.2/assets/icon.png",
+      "src": "https://raw.githubusercontent.com/jstevoh/sendreel/v0.1.3/assets/icon.png",
       "mimeType": "image/png",
       "sizes": [
         "512x512"
@@ -23,7 +23,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "sendreel",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "transport": {
         "type": "stdio"
       }
