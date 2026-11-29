@@ -40,7 +40,6 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLI_WAIT_MS } from './ports.mjs';
 
 const AN = 'https://www.googleapis.com/auth/yt-analytics.readonly';
 const YT = 'https://www.googleapis.com/auth/youtube';
@@ -158,16 +157,13 @@ export async function analyticsScenario({ server, start, env, conf, dir, g, line
     const authsBefore = g.auths;
     const lg = start(server, aenv, ['login', ...args]);
     logs.push(lg.out);
-    let url = null; let gone = false;
-    lg.exited.then(() => { gone = true; });
-    await until(() => { url = /(http:\/\/127\.0\.0\.1:\d+\/auth\?\S+)/.exec(lg.out.stderr)?.[1]; return url || gone; }, 4000);
+    const url = (await lg.seen(/(http:\/\/127\.0\.0\.1:\d+\/auth\?\S+)/))?.[1];
     if (url) {
       const r = await fetch(url, { redirect: 'manual' }).catch(() => null);
       const back = r?.headers.get('location');
       if (back) await fetch(back).catch(() => null);
     }
-    const code = await Promise.race([lg.exited, sleep(6000).then(() => 'running')]);
-    if (code === 'running') await lg.kill();
+    const code = await lg.done();
     return { code, asked: g.auths > authsBefore, stderr: lg.out.stderr };
   };
 
@@ -178,8 +174,7 @@ export async function analyticsScenario({ server, start, env, conf, dir, g, line
   const off = await s1.tool('analytics', { key: 'night-sea' });
   line('analyticsOff', 'before login --add analytics, analytics is refused with that command and no report is asked for',
     off.error && /login --add analytics/.test(off.text) && /youtubeanalytics\.googleapis\.com/.test(off.text) && g.an.tried === tried0, `${off.text.slice(0, 120)}; reports tried ${g.an.tried - tried0}`);
-  s1.child.stdin.end();
-  await Promise.race([s1.exited, sleep(3000)]);
+  await s1.done();
 
   // A key saved with no scope list is tried, and Google's 403 is read as the same words.
   const plain = token();
@@ -192,22 +187,21 @@ export async function analyticsScenario({ server, start, env, conf, dir, g, line
   const fromGoogle = await s0.tool('analytics', {});
   line('scopeFromGoogle', "a key that keeps no scope list is tried, and Google's insufficient-scope 403 is answered with login --add analytics",
     fromGoogle.error && g.an.tried > tried1 && /login --add analytics/.test(fromGoogle.text), `${fromGoogle.text.slice(0, 120)}; tried ${g.an.tried - tried1}`);
-  s0.child.stdin.end();
-  await Promise.race([s0.exited, sleep(3000)]);
+  await s0.done();
   const suN = start(server, aenv, ['setup']); logs.push(suN.out);
-  await Promise.race([suN.exited, sleep(CLI_WAIT_MS)]);
+  await suN.done();
   const setupNoList = /ok\s+Analytics: this sign-in keeps no scope list/.test(suN.out.all);
   writeFileSync(join(aconf, 'token.json'), JSON.stringify(plain));
 
   // setup before: an opt-in, so not a TODO, and off.
   const su0 = start(server, aenv, ['setup']); logs.push(su0.out);
-  await Promise.race([su0.exited, sleep(CLI_WAIT_MS)]);
+  await su0.done();
   const setupOff = /ok\s+Analytics: optional, off: .*login --add analytics/.test(su0.out.all);
 
   // An unknown opt-in stops before Google is asked.
   const unknown = await loginWith(['--add', 'everything']);
   line('addName', 'login --add with a name it does not know exits with the names it takes and never opens Google',
-    unknown.code !== 0 && unknown.code !== 'running' && !unknown.asked && /takes analytics/.test(unknown.stderr), `exit ${unknown.code}, asked ${unknown.asked}`);
+    unknown.code !== 0 && unknown.code !== 'hung' && !unknown.asked && /takes analytics/.test(unknown.stderr), `exit ${unknown.code}, asked ${unknown.asked}`);
 
   // The person unticks analytics on Google's page: the login fails, the tool still refuses.
   g.untick.add(AN);
@@ -217,8 +211,7 @@ export async function analyticsScenario({ server, start, env, conf, dir, g, line
   await s2.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } });
   const tried2 = g.an.tried;
   const stillOff = await s2.tool('analytics', {});
-  s2.child.stdin.end();
-  await Promise.race([s2.exited, sleep(3000)]);
+  await s2.done();
   line('untick', 'analytics unticked on the consent page ends login --add analytics with a failure that says so, and the tool is still refused without a report',
     unt.asked && unt.code === 1 && /Not granted on Google's page: analytics/.test(unt.stderr) && !String(token().scope ?? '').includes(AN) && stillOff.error && /login --add analytics/.test(stillOff.text) && g.an.tried === tried2,
     `exit ${unt.code}, saved scope ${token().scope}, tool ${stillOff.text.slice(0, 60)}`);
@@ -233,7 +226,7 @@ export async function analyticsScenario({ server, start, env, conf, dir, g, line
     again.code === 0 && scopesAsked().includes(AN) && String(token().scope).split(' ').includes(AN), `asked ${g.authAsked?.scope}`);
 
   const su1 = start(server, aenv, ['setup']); logs.push(su1.out);
-  await Promise.race([su1.exited, sleep(CLI_WAIT_MS)]);
+  await su1.done();
   line('setupAnalytics', 'setup says analytics is an optional step that is off, unknown for a key that keeps no scope list, then on once added',
     setupOff && setupNoList && /ok\s+Analytics: on/.test(su1.out.all), `before ${setupOff}, no list ${setupNoList}, after ${/Analytics: [^\n]*/.exec(su1.out.all)?.[0]}`);
 
@@ -316,16 +309,14 @@ export async function analyticsScenario({ server, start, env, conf, dir, g, line
   const old = await s.tool('analytics', { key: 'old-cut' });
   line('liveKey', 'a key held only by a replaced video is refused, not read as that video', old.error && /No live video with key "old-cut"/.test(old.text), old.text.slice(0, 100));
 
-  s.child.stdin.end();
-  await Promise.race([s.exited, sleep(3000)]);
+  await s.done();
   // Summer: 07:30 UTC on 07-15 is 00:30 that day in Los Angeles (UTC-7); a fixed UTC-8 says the 14th.
   const sj = start(server, { ...aenv, SENDREEL_NOW: '2026-07-15T07:30:00Z' }); logs.push(sj.out);
   await sj.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } });
   const nJ = g.an.reports.length;
   const july = await sj.tool('analytics', { days: 1 });
   line('pacificDates', 'in summer the day is Pacific daylight time (00:30 on 07-15 in Los Angeles is the 15th)', !july.error && g.an.reports[nJ]?.endDate === '2026-07-15' && g.an.reports[nJ]?.startDate === '2026-07-15', `${g.an.reports[nJ]?.startDate}..${g.an.reports[nJ]?.endDate}`);
-  sj.child.stdin.end();
-  await Promise.race([sj.exited, sleep(3000)]);
+  await sj.done();
 
   line('readOnly', 'every analytics request is a GET', g.an.reports.length > 0 && g.an.reports.every((q) => q.method === 'GET'), `${g.an.reports.length} reports`);
 }

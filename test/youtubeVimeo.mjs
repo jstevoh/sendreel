@@ -37,9 +37,6 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CLI_WAIT_MS } from './ports.mjs';
-/* The same wait test/youtube.mjs gives a server that must stop at start (EXIT_WAIT_MS there says why). */
-const EXIT_WAIT_MS = 15_000;
 
 const ACCEPT = 'application/vnd.vimeo.*+json;version=3.4';
 const ALL = ['public', 'private', 'upload', 'edit', 'create'];
@@ -208,12 +205,10 @@ export async function vimeoScenario({ server, start, env, dir, g, line, logs, gp
     await s.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } });
     return s;
   };
-  const end = async (s) => { s.child.stdin.end(); await Promise.race([s.exited, sleep(3000)]); };
+  const end = async (s) => { s.child.stdin.end(); await s.done(); };
   const cli = async (args, input) => {
     const c = start(server, venv, args); logs.push(c.out); mine.push(c.out);
-    if (input !== undefined) c.child.stdin.end(input);
-    const code = await Promise.race([c.exited, sleep(CLI_WAIT_MS).then(() => 'hung')]);
-    if (code === 'hung') await c.kill();
+    const code = await c.done(input);
     return { code, text: c.out.all };
   };
   const setupLine = async () => /^.*Vimeo: .*$/m.exec((await cli(['setup'])).text)?.[0] ?? '';
@@ -229,9 +224,8 @@ export async function vimeoScenario({ server, start, env, dir, g, line, logs, gp
 
   // The override names another host: the server stops before anything.
   const away = start(server, { ...venv, SENDREEL_VIMEO: 'http://example.com' }); logs.push(away.out);
-  const awayCode = await Promise.race([away.exited, sleep(EXIT_WAIT_MS).then(() => 'running')]);
-  if (awayCode === 'running') await away.kill();
-  line('vimeoLoopback', 'Vimeo: an override that is not 127.0.0.1 stops the server at start', awayCode !== 'running' && awayCode !== 0 && /VIMEO override may only name a stand-in/.test(away.out.stderr), `exit ${awayCode}`);
+  const awayCode = await away.done();
+  line('vimeoLoopback', 'Vimeo: an override that is not 127.0.0.1 stops the server at start', awayCode !== 'hung' && awayCode !== 0 && /VIMEO override may only name a stand-in/.test(away.out.stderr), `exit ${awayCode}`);
 
   // Before vimeo-login: words, and nothing asked.
   const a = film('vimeo-a.mp4', 10 * CH - 777);

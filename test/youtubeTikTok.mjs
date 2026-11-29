@@ -33,8 +33,6 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CLI_WAIT_MS } from './ports.mjs';
-const EXIT_WAIT_MS = 15_000;
 
 const MiB = 1024 * 1024;
 const CH = 5 * MiB;
@@ -193,20 +191,17 @@ export async function tiktokScenario({ server, start, env, dir, g, line, logs, g
     await s.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } });
     return s;
   };
-  const end = async (s) => { s.child.stdin.end(); await Promise.race([s.exited, sleep(3000)]); };
+  const end = async (s) => { await s.done(); };
   const cli = async (args, input) => {
     const c = start(server, tenv, args); logs.push(c.out); mine.push(c.out);
-    if (input !== undefined) c.child.stdin.end(input);
-    const code = await Promise.race([c.exited, sleep(CLI_WAIT_MS).then(() => 'hung')]);
-    if (code === 'hung') await c.kill();
+    const code = await c.done(input);
     return { code, text: c.out.all };
   };
   /* tiktok-login with a browser played here: the consent page's URL read off the log, its redirect followed. */
   const login = async (input, { forge = false } = {}) => {
     const c = start(server, tenv, ['tiktok-login']); logs.push(c.out); mine.push(c.out);
     c.child.stdin.end(input);
-    let url = null;
-    await until(() => { url = /(http:\/\/127\.0\.0\.1:\d+\/tiktok\/auth\?\S+)/.exec(c.out.stderr)?.[1]; return url || c.out.stderr.includes('failed:'); }, 5000);
+    const url = (await c.seen(/(http:\/\/127\.0\.0\.1:\d+\/tiktok\/auth\?\S+)/))?.[1] ?? null;
     let forged = 0;
     if (url) {
       if (forge) forged = (await fetch(`${new URL(url).searchParams.get('redirect_uri')}?code=forged&state=not-this-one`).catch(() => ({ status: 0 }))).status;
@@ -214,8 +209,7 @@ export async function tiktokScenario({ server, start, env, dir, g, line, logs, g
       const back = r.headers.get('location');
       if (back) await fetch(back).catch(() => {});
     }
-    const code = await Promise.race([c.exited, sleep(CLI_WAIT_MS).then(() => 'hung')]);
-    if (code === 'hung') await c.kill();
+    const code = await c.done();
     return { code, text: c.out.all, url, forged };
   };
   const pair = `${KEY}\n${SECRET}\n`;
@@ -233,9 +227,8 @@ export async function tiktokScenario({ server, start, env, dir, g, line, logs, g
 
   // The override names another host: the server stops before anything.
   const away = start(server, { ...tenv, SENDREEL_TIKTOK: 'http://example.com' }); logs.push(away.out);
-  const awayCode = await Promise.race([away.exited, sleep(EXIT_WAIT_MS).then(() => 'running')]);
-  if (awayCode === 'running') await away.kill();
-  line('tiktokLoopback', 'TikTok: an override that is not 127.0.0.1 stops the server at start', awayCode !== 'running' && awayCode !== 0 && /TIKTOK override may only name a stand-in/.test(away.out.stderr), `exit ${awayCode}`);
+  const awayCode = await away.done();
+  line('tiktokLoopback', 'TikTok: an override that is not 127.0.0.1 stops the server at start', awayCode !== 'hung' && awayCode !== 0 && /TIKTOK override may only name a stand-in/.test(away.out.stderr), `exit ${awayCode}`);
 
   // Before tiktok-login: words, nothing asked; setup says off and how.
   const a = film('tiktok-a.mp4', 3 * CH + 777);
