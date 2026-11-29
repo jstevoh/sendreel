@@ -1,0 +1,14 @@
+# Dependabot keeps the actions the workflows use current. Every `uses:` there is
+# pinned to a full commit SHA with its release as a comment (test/repotest.mjs (h)
+# fails on a tag or a branch, which whoever controls the action can move to other
+# code), and Dependabot updates the SHA and the comment together, once a week, as one
+# pull request that CI tests like any other.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
