@@ -1,0 +1,16 @@
+name: An idea
+description: Something sendreel could do for your channel.
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        sendreel leaves some things out on purpose: deleting anything, and making a video
+        public without the owner saying so. Ideas that keep to that are welcome.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would ask your assistant to do
+      description: In your own words, and what you do by hand today instead.
+    validations:
+      required: true

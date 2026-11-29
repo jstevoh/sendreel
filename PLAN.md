@@ -23,6 +23,15 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   separate "disallow tokens" option, and says trusted publishers keep working under
   every choice). Check: `npm view sendreel@<version> _npmUser` names GitHub Actions.
 
+- **S-8 (2026-11-29): a security policy and issue forms.** `SECURITY.md` sends a
+  vulnerability to GitHub's private vulnerability reporting (turned on in the
+  repository's settings) and names what counts: a key reaching the assistant or the
+  log, keys readable by others, a non-private upload nobody asked for, any deletion.
+  `.github/ISSUE_TEMPLATE/`: no blank issues; a setup-help form that requires what
+  `npx sendreel setup` prints (the `leak` line already covers setup's output, as it runs
+  with the rest of the log) and warns against pasting the key folder; a bug form and an
+  idea form. repotest (h) holds both, and fails on a copy with either taken out.
+
 ## Next, in order
 
 1. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload
