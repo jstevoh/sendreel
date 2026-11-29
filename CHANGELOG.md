@@ -16,6 +16,8 @@ itself in the MCP registry.
 - Every GitHub Action is pinned to a commit, kept current by Dependabot.
 - `SECURITY.md` (private vulnerability reporting) and issue forms for setup help, bugs
   and ideas.
+- The checks wait on a process's exit, never on a clock, so a loaded runner no longer
+  turns a pass into a failure.
 
 ## 0.1.2 (2026-11-29)
 

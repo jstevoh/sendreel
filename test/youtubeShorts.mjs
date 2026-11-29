@@ -316,6 +316,5 @@ export async function shortsScenario({ server, start, env, conf, dir, g, line, l
   const br = await s.tool('queue_folder', { folder: big, title_from_name: true });
   line('folderMax', 'a folder of 101 films is refused whole as likely the wrong folder, nothing queued', br.error && /101 films/.test(br.text) && jobs().length === k4, said(br));
 
-  s.child.stdin.end();
-  await Promise.race([s.exited, sleep(3000)]);
+  await s.done();
 }
