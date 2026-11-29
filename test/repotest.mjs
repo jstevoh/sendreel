@@ -48,6 +48,9 @@
  *       and the setup form requires what `npx sendreel setup` prints and warns
  *       against pasting the key folder. Shown to fail on a copy with the setup
  *       form's required field, and SECURITY.md's private link, taken out.
+ *   (k) no scenario waits on a clock for a process to stop (PLAN S-7, 44i-2b-4):
+ *       nothing in test/ races an exit against a sleep, which is what let a
+ *       loaded runner fail an unchanged copy; shown to catch one planted line.
  */
 import { spawnSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -273,6 +276,13 @@ fs.writeFileSync(path.join(helpCopy, 'SECURITY.md'), fs.readFileSync(path.join(h
 const noLink = helpDocs(helpCopy).filter((m) => !noReq.includes(m));
 check(noReq.some((m) => m.startsWith('setup-help.yml')) && noLink.some((m) => m.startsWith('SECURITY.md')), '(j) a copy with the setup field made optional, then SECURITY.md pointed at public issues, fails each', JSON.stringify({ noReq, noLink }));
 fs.rmSync(helpCopy, { recursive: true, force: true });
+// (k) no exit raced against a clock.
+const CLOCKED_EXIT = /Promise\.race\(\[[^\]]*\.exited[^\]]*\bsleep\(|Promise\.race\(\[[^\]]*\bsleep\([^\]]*\.exited/;
+const clocked = (text) => text.split('\n').flatMap((l, i) => (CLOCKED_EXIT.test(l) ? [i + 1] : []));
+const testFiles = fs.readdirSync(path.join(ROOT, 'test')).filter((f) => f.endsWith('.mjs') && f !== 'repotest.mjs');
+const clockHits = testFiles.flatMap((f) => clocked(fs.readFileSync(path.join(ROOT, 'test', f), 'utf8')).map((n) => `test/${f}:${n}`));
+const plantedClock = clocked(`const a = 1;\n    const code = await Promise.race([p.exited, sl${'eep'}(5000).then(() => 'timeout')]);\n`);
+check(clockHits.length === 0 && plantedClock.join() === '2', `(k) no test in test/ races a process's exit against a sleep, over ${testFiles.length} files (a planted one is caught at its line)`, clockHits.join(', '));
 
 console.log(failures.length ? `\n${failures.length} FAILED.` : '\nAll repository checks pass.');
 process.exit(failures.length ? 1 : 0);

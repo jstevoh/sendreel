@@ -221,14 +221,12 @@ export async function textScenario({ server, start, env, conf, dir, g, line, log
   writeFileSync(join(dir, 'card-off.youtube.json'), JSON.stringify({ title: 'Card Off', description: 'No music here.', credits: false }));
   const qo = await s.tool('queue_upload', { file: offFilm });
 
-  s.child.stdin.end();
-  await Promise.race([s.exited, sleep(3000)]);
+  await s.done();
 
   // The queued jobs, drained, as YouTube receives them.
   const drain = start(server, { ...env, SENDREEL_DIR: tconf, SENDREEL_NOW: String(Date.now() + 60_000) }, ['drain']);
   logs.push(drain.out);
-  const drained = await Promise.race([drain.exited, sleep(20_000).then(() => 'running')]);
-  if (drained === 'running') await drain.kill();
+  const drained = await drain.done();
   const vr = [...g.videos.values()].find((v) => v.id !== v1?.id && v.snippet.title === 'Slow Dawn');
   const vc = videoOf('Card Words');
   const vo = videoOf('Card Off');
