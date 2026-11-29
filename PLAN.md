@@ -24,10 +24,10 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   every choice). Check: `npm view sendreel@<version> _npmUser` names GitHub Actions.
 
 - **S-3 (2026-11-29): an icon.** `assets/icon.svg`, drawn for sendreel in the family of
-  the OmniBrains mark on omnibrains.org (its liquid shapes and its four colours, rose,
-  pink, violet and cyan, blended as one pour across the mark, on its near-black): an
-  irregular liquid reel whose windows are bubbles, with its film meandering off as a
-  stream to a whole arrow at the upper right, filling most of its box. No platform's mark or play
+  the OmniBrains mark and reelreader's icon: a liquid reel split by a wavy seam into the
+  mark's two halves (rose to pink, violet to cyan), its windows rings, the seam and rings
+  cut through so it sits on any background, and its film meandering off the right half
+  as a stream to a whole arrow at the upper right. No platform's mark or play
   button. Its 512-pixel PNG beside it. scripts/manifests.mjs names it in the Desktop
   extension (`icon.png` at the bundle's root, which scripts/mcpb.mjs copies; the packer
   now reports it at the recommended 512x512 where it said nothing before), Codex
