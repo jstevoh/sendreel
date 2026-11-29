@@ -23,6 +23,14 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   separate "disallow tokens" option, and says trusted publishers keep working under
   every choice). Check: `npm view sendreel@<version> _npmUser` names GitHub Actions.
 
+- **S-8 (2026-11-29): a typo is told, not served.** `npx sendreel stup`, `--help` and
+  `--version` fell through to the MCP server, which sat waiting on standard input with no
+  word to the person at the terminal (found on main at 16b9588). Now only no command at
+  all starts the server; `--help` prints the command list and `--version` the version
+  (stdout, exit 0), and any other word exits 2 with the nearest command (two edits or
+  fewer) and the list on stderr. Checks `cliTypo`, `cliHelp`, `cliVersion`, each with a
+  mutant (and `cliTypoNear` for the suggestion).
+
 ## Next, in order
 
 1. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload

@@ -56,6 +56,10 @@ import { VIMEO_MUTANTS, vimeoRoutes, vimeoScenario } from './youtubeVimeo.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const MUTANT_ROOT = mkdtempSync(join(tmpdir(), 'sendreel-mutants-'));
+/* The package's own package.json one folder above every copy, where the server reads its version
+   (`../package.json` from src/), so a copy reports the version the original does: without it the
+   control copy said "unpackaged" and failed `cliVersion` on a server that changed nothing. */
+cpSync(join(ROOT, 'package.json'), join(MUTANT_ROOT, 'package.json'));
 const SERVER = resolve(import.meta.dirname, '../src/sendreel.js');
 // The server's own modules (44i-2a), named as a path so the reach trace counts them as read here.
 const MODULES = resolve(import.meta.dirname, '../src/youtube');
@@ -280,10 +284,10 @@ function standIn(gport) {
 
 function start(server, env, args = []) {
   const child = spawn(process.execPath, [server, ...args], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
-  const out = { all: '', stderr: '', pending: new Map(), notifications: [], next: 1 };
+  const out = { all: '', stderr: '', stdout: '', pending: new Map(), notifications: [], next: 1 };
   child.stderr.on('data', (d) => { out.stderr += d; out.all += d; });
   createInterface({ input: child.stdout }).on('line', (line) => {
-    out.all += `${line}\n`;
+    out.all += `${line}\n`; out.stdout += `${line}\n`;
     let m; try { m = JSON.parse(line); } catch { return; }
     if (m.method && m.id === undefined) out.notifications.push(m);
     out.pending.get(m.id)?.(m); out.pending.delete(m.id);
@@ -646,6 +650,29 @@ async function scenario(server, gport) {
       setupEmpty.code === 1 && /TODO {2}Google client file/.test(setupEmpty.text) && setupEmpty.text.includes('youtube.googleapis.com') && !/TODO/.test(setupFull.text) && setupFull.code === 0 && /ok {4}YouTube channel: /.test(setupFull.text),
       `empty ${setupEmpty.code}, full ${setupFull.code}: ${setupFull.text.split('\n').filter((l) => /TODO|channel/.test(l)).join(' | ').slice(0, 200)}`);
 
+    // The command line (found on main at 16b9588): a word that is not a command, --help and --version
+    // used to start the server, which then sat waiting on standard input. Now each exits at once: the
+    // typo with 2, the near command and the list on stderr; --help with the list and --version with
+    // the version on stdout, 0. Standard input stays open here, so a server that starts never exits.
+    const cliRun = async (args) => {
+      const p = start(server, env, args);
+      const code = await Promise.race([p.exited, sleep(EXIT_WAIT_MS).then(() => 'running')]);
+      if (code === 'running') await p.kill();
+      return { code, err: p.out.stderr, out: p.out.stdout };
+    };
+    const [cliTypo, cliHelp, cliVersion] = await Promise.all([cliRun(['stup']), cliRun(['--help']), cliRun(['--version'])]);
+    const words = ['setup', 'login', 'whoami', 'logout', 'vimeo-login', 'vimeo-logout', 'drain', 'install-agent', 'uninstall-agent', 'manifest'];
+    const pkgVersion = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')).version;
+    line('cliTypo', 'a word that is not a command exits 2 at once, naming the near command and listing them all, and never starts the server',
+      cliTypo.code === 2 && /"stup" is not a command\. Did you mean setup\?/.test(cliTypo.err) && words.every((w) => cliTypo.err.includes(`npx sendreel ${w}`)) && !/ready; keys in/.test(cliTypo.err),
+      `exit ${cliTypo.code}: ${cliTypo.err.split('\n')[0].slice(0, 120)}`);
+    line('cliHelp', '--help prints every command on stdout and exits 0',
+      cliHelp.code === 0 && words.every((w) => cliHelp.out.includes(`npx sendreel ${w}`)) && cliHelp.err === '',
+      `exit ${cliHelp.code}`);
+    line('cliVersion', '--version prints the package version on stdout and exits 0',
+      cliVersion.code === 0 && cliVersion.out.trim() === pkgVersion && cliVersion.err === '',
+      `exit ${cliVersion.code}: ${JSON.stringify(cliVersion.out.trim().slice(0, 40))}`);
+
     // settings.json with a key this version does not know stops the server at start, naming it.
     const badConf = join(dir, 'bad-conf');
     mkdirSync(badConf, { recursive: true, mode: 0o700 });
@@ -862,6 +889,10 @@ const MUTANTS = [
   { rule: 'releasePlan', find: 'const ZONE = SETTINGS.timeZone;', replace: 'const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;', as: 'settingsZone' },
   { rule: 'agentLinux', find: "const dryScheduler = () => env('NO_SCHEDULER') === '1' || env('NO_LAUNCHCTL') === '1';", replace: 'const dryScheduler = () => false;' },
   { rule: 'setup', find: 'process.exit(r.ok ? 0 : 1);', replace: 'process.exit(0);' },
+  { rule: 'cliTypo', find: '} else if (command !== undefined) {', replace: '} else if (false) {' },
+  { rule: 'cliTypo', find: "return best && best[1] <= 2 ? best[0] : null;", replace: 'return null;', as: 'cliTypoNear' },
+  { rule: 'cliHelp', find: "} else if (command === '--help' || command === '-h' || command === 'help') {", replace: '} else if (false) {' },
+  { rule: 'cliVersion', find: "if (command === '--version' || command === '-v' || command === 'version') {", replace: 'if (false) {' },
   { rule: 'settingsKeys', find: 'try { SETTINGS = readSettings(DIR); } catch (e) { log(e.message); process.exit(2); }', replace: "try { SETTINGS = readSettings(DIR); } catch (e) { SETTINGS = { timeZone: 'UTC', categoryId: '22' }; }" },
   { rule: 'manifestViews', in: 'youtube/manifest.js', find: '...(v?.statistics ? { views: Number(v.statistics.viewCount ?? 0), likes: Number(v.statistics.likeCount ?? 0) } : {}),', replace: '' },
   // The words around a video (44i-2b): the server's wiring, then the rules in youtube/describe.js and youtube/captions.js.
