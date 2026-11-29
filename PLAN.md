@@ -40,7 +40,13 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
      GitHub OIDC (repotest (g)). The registry takes an npm version only if its
      package.json carries the mcpName, so the first entry is the first release after
      this: 0.1.2 (0.1.1 went out before the merge, without it). Then run `registry` after every release.
-   - S-2b: the community lists and Anthropic's directories, each by the owner's OK.
+   - S-2b: the community lists and Anthropic's directories (the owner said yes to all,
+     2026-11-29). Glama already indexes the repository; README carries its badge, which
+     punkpeye/awesome-mcp-servers requires before it merges an entry. Anthropic's plugin
+     directory refuses this plugin for now: its validator blocks a local (stdio) MCP
+     server, files outside its allowed list (CLAUDE.md) and package.json fields such as
+     mcpName from any organization that is not Verified. Listing there needs either a
+     Verified organization or a plugin folder of its own with a remote server.
 4. **S-3. An icon** for the plugins and the Desktop extension (the validators warn
    without one).
 
