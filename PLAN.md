@@ -20,18 +20,23 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
   asked for nothing more and no direct-post request is ever sent. Read against TikTok
   for Developers' pages in a browser; 31 scenario lines, 26 mutants.
 
+- **S-1 (2026-11-29): trusted publishing.** 0.1.0 went out once by hand from the
+  owner's Mac (npm sets a trusted publisher only on a package that exists). The trusted
+  publisher (GitHub Actions, jstevoh/sendreel, release.yml) then published 0.1.1 from
+  the `release` workflow at fb5fac5 with provenance: npm lists its publisher as
+  "GitHub Actions" with `trustedPublisher` set, and the package page reads "Status:
+  Valid". Publishing access is now "Require two-factor authentication and disallow
+  bypass 2fa tokens", the strictest choice npm's page offers (it no longer has a
+  separate "disallow tokens" option, and says trusted publishers keep working under
+  every choice). Check: `npm view sendreel@<version> _npmUser` names GitHub Actions.
+
 ## Next, in order
 
-1. **S-1. Trusted publishing.** 0.1.0 was published once by hand from the owner's Mac
-   (npm sets a trusted publisher only on a package that exists). The trusted publisher
-   (GitHub Actions, jstevoh/sendreel, release.yml, npm publish allowed) was saved
-   2026-11-29 and must see its first publish within two days or it expires: 0.1.1 is that
-   publish. Then set the package's publishing access to disallow tokens.
-2. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload
+1. **44i-2g-1. Vimeo out of preview.** Waits on Vimeo granting the owner's app upload
    access (about 2026-12-05). Then one real upload, read back with `vimeo_status`;
    anything the real API answers differently from the stand-in goes into
    `test/youtubeVimeo.mjs` first. Then 0.2.0 drops "preview".
-3. **44i-2h-1. TikTok drafts out of preview.** The owner's TikTok developer app
+2. **44i-2h-1. TikTok drafts out of preview.** The owner's TikTok developer app
    (Sandbox: Login Kit with the Desktop redirect `http://127.0.0.1:*/callback/`, the
    Content Posting API with Upload, the owner's account as a target user), then
    `tiktok-login` on the Mac and one real draft read back with `tiktok_status`.
@@ -41,7 +46,7 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
    N in an answer's `Content-Range: bytes 0-N/total` is the last byte held (read so
    here) or the count; and what a dropped connection leaves of a piece (here: all of
    it or none). Then a release drops "preview".
-4. **S-2. Listings.** The MCP registry (registry.modelcontextprotocol.io, `server.json`
+3. **S-2. Listings.** The MCP registry (registry.modelcontextprotocol.io, `server.json`
    with the npm package), Anthropic's plugin directory, and community lists. Drafts
    first; posting needs the owner's OK.
    - S-2a: `mcpName` `io.github.jstevoh/sendreel` in package.json, `server.json`
@@ -56,7 +61,7 @@ Mark an item shipped with its PR when it lands, and add every gap found on the w
      server, files outside its allowed list (CLAUDE.md) and package.json fields such as
      mcpName from any organization that is not Verified. Listing there needs either a
      Verified organization or a plugin folder of its own with a remote server.
-5. **S-3. An icon** for the plugins and the Desktop extension (the validators warn
+4. **S-3. An icon** for the plugins and the Desktop extension (the validators warn
    without one).
 
 ## Open
