@@ -25,8 +25,10 @@
  *   (g) the MCP registry entry: server.json is named by package.json's mcpName
  *       (the registry refuses an npm version without it), in the registry's
  *       namespace/name form, with at most 100 characters of description, naming
- *       this package at this version; and registry.yml publishes it only by hand,
- *       by GitHub's OIDC, with a pinned and verified mcp-publisher and no token.
+ *       this package at this version; and registry.yml publishes it by hand or as
+ *       the release's last job (after npm has the version, with only the OIDC
+ *       login), by GitHub's OIDC, with a pinned and verified mcp-publisher and no
+ *       token; shown to catch six copies, each with one of those broken.
  *   (h) the icon: assets/icon.png is a 512-pixel square PNG with its drawing
  *       (icon.svg) beside it, both tracked by git (the registry's address is
  *       GitHub's raw copy at the release's tag); the Desktop extension's manifest
@@ -141,11 +143,36 @@ check(entry.name === pkg.mcpName && /^io\.github\.jstevoh\/[a-zA-Z0-9._-]+$/.tes
   && npmPkg?.identifier === pkg.name && npmPkg?.version === pkg.version && entry.version === pkg.version && npmPkg?.transport?.type === 'stdio',
   `(g) server.json is ${pkg.mcpName} ${pkg.version} on npm, with ${entry.description?.length} of 100 description characters`, JSON.stringify({ name: entry.name, mcpName: pkg.mcpName, npm: npmPkg }));
 const registry = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'registry.yml'), 'utf8');
-const triggers = registry.slice(registry.indexOf('\non:'), registry.indexOf('\npermissions:'));
-check(/^\s*workflow_dispatch:\s*$/m.test(triggers) && !/push:|tags:|schedule:|workflow_run:/.test(triggers) && /id-token:\s*write/.test(registry)
-  && /mcp-publisher login github-oidc/.test(registry) && /MCP_PUBLISHER_VERSION: v\d+\.\d+\.\d+/.test(registry) && /cosign verify-blob/.test(registry)
-  && /npm view "sendreel@\$V" mcpName/.test(registry) && !/TOKEN|secrets\./.test(registry.replace(/token\.actions\.githubusercontent\.com/g, '')),
-  '(g) registry.yml publishes only by hand, by GitHub OIDC, with a pinned and verified mcp-publisher, after npm shows the mcpName, and names no token');
+// What is wrong with a release.yml and registry.yml pair, as a list (empty when right):
+// a function so that the copies below, each with one rule broken, show it is caught.
+export function registryRules(rel, reg) {
+  const wrong = [];
+  const on = reg.slice(reg.indexOf('\non:'), reg.indexOf('\npermissions:'));
+  if (!/^\s*workflow_dispatch:\s*$/m.test(on) || /push:|tags:|schedule:|workflow_run:|pull_request/.test(on)) wrong.push('registry.yml starts by a trigger other than by hand or a call');
+  if (!/^\s*workflow_call:\s*$/m.test(on)) wrong.push('registry.yml cannot be called by the release');
+  if (!/id-token:\s*write/.test(reg) || !/mcp-publisher login github-oidc/.test(reg)) wrong.push('registry.yml does not log in by GitHub OIDC');
+  if (!/MCP_PUBLISHER_VERSION: v\d+\.\d+\.\d+/.test(reg) || !/cosign verify-blob/.test(reg)) wrong.push('mcp-publisher is not pinned and verified');
+  if (!/npm view "sendreel@\$V" mcpName/.test(reg)) wrong.push('registry.yml does not ask npm for the mcpName first');
+  if (/TOKEN|secrets\./.test(reg.replace(/token\.actions\.githubusercontent\.com/g, ''))) wrong.push('registry.yml names a token');
+  // The release's last job: after the release job (so npm has the version), this very
+  // file, and no more than the OIDC login and a read of the repository.
+  const job = rel.match(/^ {2}registry:\n((?: {4}.*\n?|\s*\n)*)/m)?.[1] ?? '';
+  if (!/^ {4}uses: \.\/\.github\/workflows\/registry\.yml\s*$/m.test(job)) wrong.push('the release does not run registry.yml');
+  if (!/^ {4}needs: release\s*$/m.test(job)) wrong.push('the registry job does not wait for the release job');
+  if (!/^ {6}id-token: write\s*$/m.test(job) || !/^ {6}contents: read\s*$/m.test(job) || /secrets:|write-all|contents: write/.test(job)) wrong.push('the registry job is given more than contents: read and id-token: write');
+  return wrong;
+}
+const regWrong = registryRules(release, registry);
+check(regWrong.length === 0, '(g) registry.yml publishes by hand or as the release\'s last job, by GitHub OIDC, with a pinned and verified mcp-publisher, after npm shows the mcpName, and names no token', regWrong.join('; '));
+const regBroken = [
+  ['a tag trigger', release, registry.replace('  workflow_call:\n', '  workflow_call:\n  push:\n    tags: [\'v*\']\n')],
+  ['no call', release, registry.replace('  workflow_call:\n', '')],
+  ['the job removed', release.replace(/\n {2}registry:\n[\s\S]*$/, '\n'), registry],
+  ['no wait for the release', release.replace('    needs: release\n', ''), registry],
+  ['secrets passed on', release.replace('    uses: ./.github/workflows/registry.yml', '    uses: ./.github/workflows/registry.yml\n    secrets: inherit'), registry],
+  ['a registry token', release, registry.replace('./mcp-publisher publish', './mcp-publisher publish --token "${{ secrets.MCP_TOKEN }}"')],
+].filter(([what, rel, reg]) => registryRules(rel, reg).length === 0).map(([what]) => what);
+check(regBroken.length === 0, '(g) a copy with a tag trigger, no call, no registry job, no wait, secrets passed on or a registry token each fails', `passed: ${regBroken.join(', ')}`);
 
 // (h) the icon. What a channel shows is read from the files, so each rule is a problem
 // found under a root, and a copy with one rule broken must report that one.
