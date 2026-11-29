@@ -1,7 +1,7 @@
 {
   "name": "sendreel",
   "mcpName": "io.github.jstevoh/sendreel",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Upload and manage your videos on YouTube from Claude, Codex, Antigravity or any MCP assistant: resumable uploads that go up private, a queue past the daily limit, captions, chapters, credits, Shorts, whole folders, analytics and comments.",
   "type": "module",
   "bin": {

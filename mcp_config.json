@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "sendreel@0.1.1"
+        "sendreel@0.1.2"
       ]
     }
   }
